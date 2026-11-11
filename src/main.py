@@ -286,9 +286,9 @@ def hub_cmd(once: bool, interval: float | None, check_ports: bool) -> None:
 )
 @click.argument("comando", nargs=-1, required=True, type=click.UNPROCESSED)
 def gate(comando: tuple[str, ...]) -> None:
-    """Decide se um comando rodaria, pediria confirmação ou seria recusado.
+    """Classifica um comando como run/ask/refuse sem executar e sem prompt.
 
-    Em ask, pede s/n. Em refuse, não pergunta e não executa.
+    Em ask apenas imprime a decisão (útil em scripts). Em refuse, exit 1.
     """
 
     texto = " ".join(comando).strip()
@@ -296,16 +296,7 @@ def gate(comando: tuple[str, ...]) -> None:
     project_root = default_policy_path().parents[1]
     decision = decide(texto, policy=policy, project_root=project_root)
     click.echo(f"{decision.action}: {decision.reason}")
-    if decision.action != "ask":
-        raise SystemExit(0 if decision.action == "run" else 1)
-
-    approved = confirm(
-        texto,
-        decision,
-        input_fn=lambda: click.prompt("s/n", prompt_suffix=" "),
-        output_fn=click.echo,
-    )
-    raise SystemExit(0 if approved else 1)
+    raise SystemExit(0 if decision.action != "refuse" else 1)
 
 
 @cli.command()

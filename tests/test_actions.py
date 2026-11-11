@@ -285,3 +285,23 @@ def test_git_c_so_executa_com_confirmacao(tmp_path: Path) -> None:
     )
     assert approved.executed is True
     assert len(runner.calls) == 1  # type: ignore[attr-defined]
+
+
+def test_cli_gate_somente_decide_sem_prompt() -> None:
+    result = CliRunner().invoke(cli, ["gate", "rm", "arquivo.txt"])
+    assert result.exit_code == 0
+    assert result.output.strip() == "ask: fora da allowlist"
+    assert "s/n" not in result.output
+    assert "Executar" not in result.output
+
+
+def test_cli_gate_recusa_sai_com_erro() -> None:
+    result = CliRunner().invoke(cli, ["gate", "rm", "-rf", "/"])
+    assert result.exit_code == 1
+    assert "refuse:" in result.output
+
+
+def test_cli_gate_run_sai_com_sucesso() -> None:
+    result = CliRunner().invoke(cli, ["gate", "ls"])
+    assert result.exit_code == 0
+    assert result.output.strip().startswith("run:")
