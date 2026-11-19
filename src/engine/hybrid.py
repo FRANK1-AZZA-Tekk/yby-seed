@@ -21,6 +21,7 @@ from src.engine.budget import (
     CloudBudget,
 )
 from src.engine.cache import ResponseCache
+from src.engine.cloud_pricing import estimate_cost_usd
 from src.engine.cloud_usage_log import (
     EVENT_BLOCKED_BUDGET,
     EVENT_BLOCKED_LOCAL_ONLY,
@@ -28,6 +29,7 @@ from src.engine.cloud_usage_log import (
     EVENT_CANCELLED,
     EVENT_COMPLETED,
     EVENT_CONFIRMED,
+    EVENT_EXCEPTION_GRANTED,
     EVENT_FAILED,
     EVENT_REQUESTED,
     CloudUsageLog,
@@ -388,7 +390,21 @@ class HybridEngine:
             self.cloud_log.append(event)
             return EngineReply("", "none", "", decision.reasons, evaluation.reason)
 
-        if evaluation.reason.startswith("Aviso:"):
+        if evaluation.exception_granted:
+            self.cloud_log.append(
+                {
+                    "timestamp": utc_timestamp(),
+                    "provider": provider_label,
+                    "model": model,
+                    "purpose": purpose,
+                    "input_tokens_estimate": input_est,
+                    "output_tokens_estimate": 0,
+                    "result": EVENT_EXCEPTION_GRANTED,
+                    "meta": {"exception": True},
+                }
+            )
+            self._budget_warn = evaluation.reason
+        elif evaluation.reason.startswith("Aviso:"):
             self._budget_warn = evaluation.reason
 
         self.cloud_log.append(
@@ -677,6 +693,12 @@ class HybridEngine:
             raise exc
 
         output_est = CloudUsageLog.estimate_tokens(result.text)
+        cost = estimate_cost_usd(
+            provider=result.via,
+            model=result.model,
+            input_tokens=input_est,
+            output_tokens=output_est,
+        )
         self.cloud_log.append(
             _cloud_completed_event(
                 provider=result.via,
@@ -684,6 +706,7 @@ class HybridEngine:
                 purpose=purpose,
                 input_est=input_est,
                 output_est=output_est,
+                estimated_cost_usd=cost,
                 result=result,
             )
         )
@@ -698,6 +721,7 @@ def _cloud_completed_event(
     purpose: str,
     input_est: int,
     output_est: int,
+    estimated_cost_usd: float,
     result: CloudResult,
 ) -> dict[str, object]:
     """Monta cloud_completed com estimativas obrigatórias e tokens reportados opcionais."""
@@ -709,6 +733,7 @@ def _cloud_completed_event(
         "purpose": purpose,
         "input_tokens_estimate": input_est,
         "output_tokens_estimate": output_est,
+        "estimated_cost_usd": estimated_cost_usd,
         "result": EVENT_COMPLETED,
     }
     if result.input_tokens_reported is not None:
