@@ -23,6 +23,7 @@ Comandos:
     evo     - Observabilidade local v0.1 (relatórios; sem aplicar código)
     cloud   - FinOps local (report / prune; S5 / #42)
     assist  - Sessão PT-BR para tools cadastradas do PC (sem nuvem)
+    painel  - Painel local de consulta (somente leitura, loopback)
 """
 
 import asyncio
@@ -49,6 +50,7 @@ from src.engine.routing import route_display_reasons
 from src.evo.cli import evo_cli
 from src.memory.auto_note import VOICE_SAVED_CONFIRMATION, maybe_save_auto_note
 from src.memory.vault import VaultError, vault_from_env
+from src.painel.cli import painel_cmd
 from src.platform.hub import main as hub_main
 from src.safety.policy import decide, default_policy_path, load_policy
 from src.voice.config import VoiceConfig, voice_config_from_env
@@ -83,6 +85,7 @@ def cli():
 cli.add_command(evo_cli)
 cli.add_command(cloud_cli)
 cli.add_command(assist_cli)
+cli.add_command(painel_cmd)
 
 
 @cli.command(
