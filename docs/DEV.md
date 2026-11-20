@@ -97,6 +97,7 @@ python yby.py route "Pensa mais sobre recursão"
 | `python yby.py agent "..." --local` | loop P0 com planner Ollama (só local) |
 | `python yby.py evo report --day YYYY-MM-DD` | Evo v0.1: relatório local (offline) |
 | `python -m src.evo report --seed-demo --no-ollama` | mesmo fluxo via módulo |
+| `python yby.py assist` | sessão PT-BR para tools cadastradas do PC ([ASSIST.md](ASSIST.md)) |
 
 Agente P0 (fora do `ask`; `--local` exige Ollama). Exit: `0` completed, `2` aborted, `1` erro.
 
