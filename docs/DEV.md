@@ -99,6 +99,7 @@ python yby.py route "Pensa mais sobre recursão"
 | `python -m src.evo report --seed-demo --no-ollama` | mesmo fluxo via módulo |
 | `python yby.py assist` | sessão PT-BR para tools cadastradas do PC ([ASSIST.md](ASSIST.md)) |
 | `python yby.py painel` | painel local de consulta (somente leitura; [PAINEL.md](PAINEL.md)) |
+| `python yby.py sentinel once` | Sentinela: uma passagem coletar/avaliar/notificar ([SENTINEL.md](SENTINEL.md)) |
 
 Agente P0 (fora do `ask`; `--local` exige Ollama). Exit: `0` completed, `2` aborted, `1` erro.
 
