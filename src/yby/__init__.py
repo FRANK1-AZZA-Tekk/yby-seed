@@ -2,4 +2,12 @@
 
 from __future__ import annotations
 
-__all__ = ["audio", "cockpit", "edge_sync", "obsidian_rag", "routing"]
+__all__ = [
+    "audio",
+    "bridges",
+    "cockpit",
+    "edge_sync",
+    "obsidian_rag",
+    "rea",
+    "routing",
+]
