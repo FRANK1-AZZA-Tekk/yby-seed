@@ -233,7 +233,12 @@ def listen_cmd(heavy: bool) -> None:
     type=float,
     help="Segundos entre checagens (padrão: YBY_HUB_INTERVAL ou 60).",
 )
-def hub_cmd(once: bool, interval: float | None) -> None:
+@click.option(
+    "--check-ports",
+    is_flag=True,
+    help="Valida que configuração e sockets do hub restringem-se ao loopback.",
+)
+def hub_cmd(once: bool, interval: float | None, check_ports: bool) -> None:
     """Keepalive do hub: pinga o Ollama em loop (serviço systemd)."""
 
     argv: list[str] = []
@@ -241,6 +246,8 @@ def hub_cmd(once: bool, interval: float | None) -> None:
         argv.append("--once")
     if interval is not None:
         argv.extend(["--interval", str(interval)])
+    if check_ports:
+        argv.append("--check-ports")
     raise SystemExit(hub_main(argv))
 
 
