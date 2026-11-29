@@ -433,12 +433,36 @@ def agent_cmd(
 
 @cli.command()
 @click.argument("consulta")
-def recall(consulta: str) -> None:
-    """Busca notas no índice do vault. Não chama a rede."""
+@click.option(
+    "--semantic",
+    is_flag=True,
+    help="Busca semântica via embeddings locais (Ollama), com fallback para palavra-chave.",
+)
+@click.option(
+    "-k",
+    "--limit",
+    default=3,
+    show_default=True,
+    type=int,
+    help="Quantidade máxima de notas retornadas.",
+)
+def recall(consulta: str, semantic: bool, limit: int) -> None:
+    """Busca notas no índice do vault (palavra-chave ou --semantic local)."""
 
     load_dotenv(override=False)
     try:
-        hits = vault_from_env().search(consulta)
+        vault = vault_from_env()
+        if semantic:
+            result = vault.search_semantic(consulta, k=limit)
+            if result.fallback_reason:
+                click.echo(
+                    f"Aviso: busca semântica indisponível ({result.fallback_reason}); "
+                    "usando busca por palavra-chave.",
+                    err=True,
+                )
+            hits = result.hits
+        else:
+            hits = vault.search(consulta, k=limit)
     except VaultError as exc:
         click.echo(str(exc), err=True)
         raise SystemExit(1) from exc

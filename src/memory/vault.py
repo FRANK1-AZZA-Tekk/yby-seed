@@ -7,8 +7,16 @@ import json
 import math
 import os
 import re
+import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
+
+from src.memory.semantic import (
+    EmbeddingProvider,
+    EmbeddingUnavailableError,
+    OllamaEmbeddingClient,
+    SemanticIndex,
+)
 
 _TOKEN = re.compile(r"[0-9A-Za-zÀ-ÿ]+")
 _DIM = 64
@@ -20,6 +28,15 @@ class Hit:
 
     name: str
     score: float
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    """Resultado de busca com modo efetivo e motivo de fallback, se houver."""
+
+    hits: list[Hit]
+    mode: str = "keyword"
+    fallback_reason: str | None = None
 
 
 class VaultError(ValueError):
@@ -38,6 +55,7 @@ class Vault:
                 f"caminho do vault inválido (não é uma pasta utilizável): {self.root}"
             ) from exc
         self.index_path = self.root / ".yby" / "index.json"
+        self.semantic_index = SemanticIndex(self.root)
 
     def write_note(self, name: str, body: str) -> Path:
         path = self._note_path(name)
@@ -75,6 +93,40 @@ class Vault:
         ]
         scored.sort(key=lambda hit: hit.score, reverse=True)
         return [hit for hit in scored[:k] if hit.score > 0]
+
+    def search_semantic(
+        self,
+        query: str,
+        k: int = 3,
+        *,
+        embedder: EmbeddingProvider | None = None,
+        fallback_to_keyword: bool = True,
+        min_score: float = 0.0,
+    ) -> SearchResult:
+        """Busca semântica via embeddings locais com fallback para palavra-chave."""
+
+        if k <= 0:
+            return SearchResult(hits=[], mode="semantic")
+        try:
+            provider = embedder if embedder is not None else OllamaEmbeddingClient()
+            semantic_hits = self.semantic_index.search(
+                query,
+                embedder=provider,
+                k=k,
+                min_score=min_score,
+            )
+            return SearchResult(
+                hits=[Hit(name=item.name, score=item.score) for item in semantic_hits],
+                mode="semantic",
+            )
+        except (EmbeddingUnavailableError, sqlite3.Error, OSError) as exc:
+            if not fallback_to_keyword:
+                raise
+            return SearchResult(
+                hits=self.search(query, k=k),
+                mode="keyword",
+                fallback_reason=str(exc),
+            )
 
     def _note_path(self, name: str) -> Path:
         cleaned = name.strip().replace("\\", "/")
