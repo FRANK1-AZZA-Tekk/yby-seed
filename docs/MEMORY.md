@@ -46,9 +46,28 @@ PYTHONPATH=. python tests/test_memory_eval.py
     - Heurística rápida (`detect_memorizable` em `src/memory/auto_note.py`): ampliados os verbos concretos após `preciso`/`tenho que` e `<dia> vou <verbo>` (`lembrete`), adicionado padrão declarativo `uso/utilizo ... no pc/notebook/servidor` (`fato`, sem afetar perguntas como `"Como uso ...?"`) e contexto de projeto em andamento `estou desenvolvendo/construindo/criando/mantendo` (`summary`).
     - Few-shot do LLM local (`LLM_CLASSIFIER_FEW_SHOT_PROMPT`, 8 exemplos concisos): adicionados 3 exemplos de borda cobrindo hardware de estação de trabalho (`fato`), alinhamento de entregas de projeto (`summary`) e estado efêmero (`nada`: `"Estou com sono..."`), além de explicitar no system prompt o limite entre `fato`, `action` e `summary`.
   - **Novo baseline medido (heurística pura, sem LLM)**: acurácia geral `92.3%` (`24/26`, `+19.2 pp`), precisão `fato=100.0%`, `action=100.0%`, `summary=100.0%`, `nada=80.0%`, falso positivo `0.0%` (`0/8`), falso negativo `11.1%` (`2/18` — apenas os 2 casos sutis de hardware/alinhamento destinados ao LLM local), sensibilidade D10 `100.0%` (`26/26`).
-  - **Validação pós-fix de cache/roteamento do motor (`185fdeb`)**: **sem regressão** na heurística pura — acurácia geral mantida em `92.3%` (`24/26`, antes `92.3%` vs. depois `92.3%`), precisão `fato=100.0%`, `action=100.0%`, `summary=100.0%`, `nada=80.0%`, falso positivo `0.0%` (`0/8`, delta `0.0%`), falso negativo `11.1%` (`2/18`, delta `0.0%` — mesmos 2 casos destinados ao LLM local, nenhum exemplo regrediu) e sensibilidade D10 `100.0%` (`26/26`). O teste híbrido (`test_memory_eval_classificador_hibrido_ollama`) ficou `SKIPPED` porque o Ollama local estava offline neste ambiente (`127.0.0.1:11434`).
   - **Híbrido completo (heurística + `qwen2.5-coder:3b` via Ollama local)**: ainda não executado neste ambiente (Ollama offline -> `SKIPPED`); rode `make test-eval` no PC Hub com `ollama pull qwen2.5-coder:3b` para medir o ganho adicional sobre os 2 casos ambíguos restantes.
 - **Como adicionar novos exemplos**: acrescente uma linha JSON válida em `tests/data/memory_eval.jsonl` com as chaves `{"prompt": "...", "esperado": "fato|action|summary|nada", "sensivel": true|false}` (evitando prompts duplicados e usando dados fictícios para casos `sensivel: true`) e rode `make test-eval`.
+
+### Validação de regressão pós-fix engine
+
+Validação executada na branch de integração `cursor/integration-memory-engine` após mesclar `cursor/auto-memory-ask-aa4b` (PR #175, `1f8146f`) e `cursor/fix-engine-cache-routing-aa4b` (PR #178, `185fdeb` / `138bdf8`) sobre `origin/main` (`7b7c6fe`):
+
+| Métrica | Antes (baseline `1f8146f`) | Depois (integração `1f8146f` + `185fdeb`) | Delta |
+| --- | --- | --- | --- |
+| Acurácia geral (heurística pura) | `92.3%` (`24/26`) | `92.3%` (`24/26`) | `0.0 pp` |
+| Precisão `fato` | `100.0%` | `100.0%` | `0.0 pp` |
+| Precisão `action` | `100.0%` | `100.0%` | `0.0 pp` |
+| Precisão `summary` | `100.0%` | `100.0%` | `0.0 pp` |
+| Precisão `nada` | `80.0%` | `80.0%` | `0.0 pp` |
+| Taxa de falso positivo (`nada -> memorizável`) | `0.0%` (`0/8`) | `0.0%` (`0/8`) | `0.0 pp` |
+| Taxa de falso negativo (`memorizável -> nada`) | `11.1%` (`2/18`) | `11.1%` (`2/18`) | `0.0 pp` |
+| Sensibilidade D10 | `100.0%` (`26/26`) | `100.0%` (`26/26`) | `0.0 pp` |
+| Teste híbrido (`qwen2.5-coder:3b` via Ollama) | `SKIPPED` (Ollama offline) | `SKIPPED` (Ollama offline) | — |
+
+- **Veredito**: **sem regressão** (`92.3% >= 92.3%`; nenhum exemplo regrediu — permanecem apenas os 2 casos sutis de hardware/alinhamento destinados ao classificador híbrido local).
+- **Ollama offline**: `test_memory_eval_classificador_hibrido_ollama` ficou `SKIPPED` porque o Ollama local (`127.0.0.1:11434`) não está em execução neste ambiente; rode `make test-eval` no PC Hub com `qwen2.5-coder:3b` para validar o caminho híbrido completo.
+- **Gates na árvore combinada**: `make doctor` (`PASS`), `make lint` (`All checks passed!`), `make test` (`1002 passed, 2 skipped`) e `make test-eval` (`4 passed, 1 skipped`).
 
 ## Registro de decisões de execução
 
