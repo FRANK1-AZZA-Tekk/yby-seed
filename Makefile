@@ -1,7 +1,7 @@
 # YBY SEED — atalhos alinhados ao CI (doctor + ruff + pytest)
 # Guia: docs/DEV.md
 
-.PHONY: help setup install-dev doctor lint test test-eval check clean qdrant-up qdrant-down
+.PHONY: help setup install-dev doctor lint test test-eval test-rag check clean qdrant-up qdrant-down
 
 PYTHON := python3
 VENV := .venv
@@ -21,6 +21,7 @@ help:
 	@echo "  make lint         ruff check src tests (igual CI)"
 	@echo "  make test         pytest tests -q (igual CI)"
 	@echo "  make test-eval    eval da classificação de memória (skipa LLM sem Ollama)"
+	@echo "  make test-rag     eval RAG local (testes offline + relatório sobre vault sintético)"
 	@echo "  make check        doctor + lint + test"
 	@echo "  make qdrant-up    sobe Qdrant opcional (RAG legado)"
 	@echo "  make qdrant-down  para Qdrant"
@@ -52,6 +53,10 @@ test:
 
 test-eval:
 	PYTHONPATH=. $(PY) -m pytest tests/test_memory_eval.py -v -s
+
+test-rag:
+	PYTHONPATH=. $(PY) -m pytest tests/test_eval_rag.py -v
+	PYTHONPATH=. $(PY) scripts/eval_rag.py --mode compare --format text
 
 check: doctor lint test
 
