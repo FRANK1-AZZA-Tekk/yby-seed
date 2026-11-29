@@ -18,6 +18,7 @@ import requests
 
 from src.engine.config import DEFAULT_LOCAL_MODEL, DEFAULT_OLLAMA_BASE_URL
 from src.engine.providers import ProviderError, _ollama_text, build_ollama_generate_payload
+from src.memory.semantic import is_loopback_url
 from src.memory.vault import Vault, VaultError, vault_from_env
 from src.safety.policy import _SENSITIVE_FLOOR, Decision
 from src.security.cloud_sanitizer import sanitize_for_cloud
@@ -419,6 +420,11 @@ def _complete_local_ollama(
     timeout: float,
 ) -> str:
     """Chamada única ao Ollama local respeitando teto de latência (sem retry longo)."""
+
+    if not is_loopback_url(base_url):
+        raise AutoNoteClassifierError(
+            f"YBY_OLLAMA_BASE_URL fora do loopback não permitido (D3/D12): {base_url}"
+        )
 
     url = f"{base_url.rstrip('/')}/api/generate"
     payload = build_ollama_generate_payload(

@@ -40,6 +40,7 @@ _SENSITIVE_FLOOR = (
 
 # Opções globais do git que executam código ou trocam a configuração.
 _GIT_RISKY_GLOBAL_OPTIONS = frozenset({"-c", "--config-env", "--exec-path"})
+_GIT_PATH_GLOBAL_OPTIONS = frozenset({"-C", "--git-dir", "--work-tree"})
 
 SKILL_ACTIONS = frozenset(
     {
@@ -140,6 +141,11 @@ def decide(command: str, *, policy: Policy, project_root: Path) -> Decision:
             if _git_refuse_match(argv, pattern):
                 return Decision("refuse", f"padrão destrutivo: {pattern}")
 
+    if Path(argv[0]).name == "rm":
+        for pattern in policy.refuse:
+            if _rm_refuse_match(argv, pattern):
+                return Decision("refuse", f"padrão destrutivo: {pattern}")
+
     if _has_shell_glue(raw):
         return Decision("ask", "comando com encadeamento de shell")
 
@@ -154,7 +160,7 @@ def decide(command: str, *, policy: Policy, project_root: Path) -> Decision:
     if program in policy.git:
         sub = _git_subcommand(argv)
         if sub in _GIT_READ_ONLY:
-            risk = _git_read_risk(argv, policy)
+            risk = _git_read_risk(argv, policy, project_root)
             if risk is not None:
                 return Decision("ask", risk)
             return Decision("run", f"git somente leitura: {sub}")
@@ -269,9 +275,10 @@ def _reader_risk(argv: list[str], policy: Policy, project_root: Path) -> str | N
     return None
 
 
-def _git_read_risk(argv: list[str], policy: Policy) -> str | None:
+def _git_read_risk(argv: list[str], policy: Policy, project_root: Path) -> str | None:
     """Motivo para pedir confirmação num git de leitura, ou None se seguro."""
 
+    root = project_root.resolve()
     index = 1
     while index < len(argv):
         arg = argv[index]
@@ -279,6 +286,11 @@ def _git_read_risk(argv: list[str], policy: Policy) -> str | None:
         if option in _GIT_OPTIONS_WITH_VALUE:
             if option in _GIT_RISKY_GLOBAL_OPTIONS:
                 return f"git com opção global que altera configuração ou executa código: {option}"
+            value = arg.split("=", 1)[1] if "=" in arg else (argv[index + 1] if index + 1 < len(argv) else "")
+            if option in _GIT_PATH_GLOBAL_OPTIONS and value:
+                path_risk = _git_path_outside_project(option, value, root)
+                if path_risk is not None:
+                    return path_risk
             index += 1 if "=" in arg else 2
             continue
         if arg.startswith("-"):
@@ -373,6 +385,81 @@ def _git_token_present(wanted: str, actual: list[str]) -> bool:
     return letters <= found
 
 
+def _git_path_outside_project(option: str, raw_path: str, root: Path) -> str | None:
+    if any(char in raw_path for char in _PATH_EXPANSION_CHARS):
+        return f"git {option} com expansão de shell: {raw_path}"
+    expanded = Path(os.path.expanduser(raw_path))
+    candidate = expanded if expanded.is_absolute() else root / expanded
+    try:
+        resolved = candidate.resolve()
+    except (OSError, RuntimeError):
+        return f"git {option} com caminho não resolvido: {raw_path}"
+    if _relative_parts(resolved, root) is None:
+        return f"git {option} aponta para fora do projeto: {raw_path}"
+    return None
+
+
+def _rm_refuse_match(argv: list[str], pattern: str) -> bool:
+    """Casa padrões `rm` destrutivos na raiz mesmo com flags reordenadas ou separadas."""
+
+    if Path(argv[0]).name != "rm":
+        return False
+    try:
+        wanted_argv = shlex.split(pattern, posix=True)
+    except ValueError:
+        return False
+    if not wanted_argv or Path(wanted_argv[0]).name != "rm":
+        return False
+    wanted_recursive, wanted_force, wanted_roots = _parse_rm_tokens(wanted_argv[1:])
+    if not wanted_roots:
+        return False
+    actual_recursive, actual_force, actual_roots = _parse_rm_tokens(argv[1:])
+    if wanted_recursive and not actual_recursive:
+        return False
+    if wanted_force and not actual_force:
+        return False
+    return bool(actual_roots)
+
+
+def _parse_rm_tokens(tokens: list[str]) -> tuple[bool, bool, bool]:
+    recursive = False
+    force = False
+    targets_root = False
+    after_dashes = False
+    for token in tokens:
+        if not after_dashes and token == "--":
+            after_dashes = True
+            continue
+        if not after_dashes and token.startswith("--"):
+            lowered = token.casefold()
+            if lowered == "--recursive":
+                recursive = True
+            elif lowered == "--force":
+                force = True
+            continue
+        if not after_dashes and token.startswith("-") and len(token) > 1:
+            flags = token[1:].casefold()
+            if "r" in flags:
+                recursive = True
+            if "f" in flags:
+                force = True
+            continue
+        if _is_root_target(token):
+            targets_root = True
+    return recursive, force, targets_root
+
+
+def _is_root_target(token: str) -> bool:
+    cleaned = token.strip()
+    if not cleaned.startswith("/"):
+        return False
+    rest = cleaned.lstrip("/")
+    if rest in {"", "*", ".", "./"}:
+        return True
+    normalized = os.path.normpath("/" + rest)
+    return normalized in {"/", "/*"}
+
+
 def _contains_pattern(command: str, pattern: str) -> bool:
     haystack = " ".join(command.split()).casefold()
     needle = " ".join(pattern.split()).casefold()
@@ -382,13 +469,13 @@ def _contains_pattern(command: str, pattern: str) -> bool:
         if index < 0:
             return False
         after = index + len(needle)
-        if after >= len(haystack) or haystack[after].isspace():
+        if after >= len(haystack) or haystack[after].isspace() or haystack[after] in ";|&":
             return True
         start = index + 1
 
 
 def _has_shell_glue(command: str) -> bool:
-    return any(token in command for token in ("|", ";", "`", "\n")) or any(
+    return any(token in command for token in ("|", ";", "`", "\n", ">", "<")) or any(
         token in command for token in ("&&", "||", "$(")
     )
 
