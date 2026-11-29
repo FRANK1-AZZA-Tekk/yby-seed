@@ -29,6 +29,11 @@ actions:
     risk: read
     description: "Busca semântica no vault; não altera notas, mas pode atualizar o índice derivado .yby/semantic.sqlite3."
 
+  vault_note_write:
+    autonomy: manual
+    risk: write
+    description: "Cria ou atualiza uma nota Markdown no vault mediante aprovação humana explícita."
+
   shell.exec:
     autonomy: human_only
     risk: privileged

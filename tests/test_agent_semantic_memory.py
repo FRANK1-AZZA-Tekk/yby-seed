@@ -174,7 +174,12 @@ def test_default_tool_registry_inclui_vault_search_semantic_apenas_com_vault(
         include_vault=True,
         embedder=_FakeSemanticEmbedder(),
     )
-    assert com_vault.names() == ["echo_json", "vault_search", "vault_search_semantic"]
+    assert com_vault.names() == [
+        "echo_json",
+        "vault_note_write",
+        "vault_search",
+        "vault_search_semantic",
+    ]
     assert "vault_search_semantic" in com_vault.describe_for_prompt()
 
 

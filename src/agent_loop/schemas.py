@@ -6,7 +6,7 @@ import json
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 _JSON_FENCE = re.compile(r"```(?:json)?\s*([\s\S]*?)\s*```", re.IGNORECASE)
 
@@ -24,10 +24,26 @@ class VaultSearchArgs(BaseModel):
     k: int = Field(default=3, ge=1, le=10)
 
 
+class VaultNoteWriteArgs(BaseModel):
+    """Criação ou atualização controlada de nota Markdown no vault (manual/write)."""
+
+    title: str = Field(min_length=1, max_length=200)
+    body: str = Field(min_length=1, max_length=20_000)
+
+    @field_validator("title", "body")
+    @classmethod
+    def _strip_and_require_non_empty(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("não pode ser vazio ou conter apenas espaços")
+        return cleaned
+
+
 class ToolCallStep(BaseModel):
     action: Literal["tool"] = "tool"
     name: str = Field(min_length=1)
     arguments: dict[str, Any] = Field(default_factory=dict)
+    plan_reason: str | None = Field(default=None, max_length=300)
 
 
 class FinishStep(BaseModel):

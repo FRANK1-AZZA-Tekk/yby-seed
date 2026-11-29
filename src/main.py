@@ -36,7 +36,7 @@ from loguru import logger
 from src.actions.runner import DEFAULT_TIMEOUT, run_command
 from src.agent_loop.loop import ControlledAgentLoop
 from src.agent_loop.planner import OllamaJsonPlanner, ScriptedPlanner
-from src.agent_loop.tools import vault_registry_or_skip
+from src.agent_loop.tools import ApprovalRequest, vault_registry_or_skip
 from src.engine.config import EngineConfig, EngineConfigError
 from src.engine.hybrid import HybridEngine, engine_from_env, route_decision_from_config
 from src.engine.providers import OllamaProvider
@@ -346,11 +346,13 @@ def agent_cmd(
     as_json: bool,
     no_memory: bool,
 ) -> None:
-    """Loop de agente controlado (P0). Fora do fluxo padrão do `ask`.
+    """Loop de agente controlado (P0/B1). Fora do fluxo padrão do `ask`.
 
-    Sem --script, use --local com Ollama. Tools: echo_json, vault_search e
-    vault_search_semantic (se YBY_VAULT_PATH). Ao concluir (`completed`), grava
-    memória automática local (respeita --no-memory, YBY_AUTO_MEMORY e D10).
+    Sem --script, use --local com Ollama. Tools: echo_json, vault_search,
+    vault_search_semantic e vault_note_write (se YBY_VAULT_PATH; escrita exige
+    confirmação humana [s/n] em stderr, máximo 1 por rodada). Ao concluir
+    (`completed`), grava memória automática local (respeita --no-memory,
+    YBY_AUTO_MEMORY e D10).
     """
 
     load_dotenv(override=False)
@@ -368,7 +370,7 @@ def agent_cmd(
         )
         raise SystemExit(1)
 
-    registry = vault_registry_or_skip()
+    registry = vault_registry_or_skip(approve=_confirm_agent_action)
     ollama: OllamaProvider | None = None
     try:
         if script:
@@ -398,6 +400,7 @@ def agent_cmd(
             registry=registry,
             planner=planner,
             max_iterations=max_steps,
+            abort_on_denial=True,
         )
         result = loop.run(texto)
 
@@ -561,6 +564,49 @@ def _confirm_stderr(message: str) -> bool:
         show_default=False,
         err=True,
     ).strip().casefold()
+    return answer in {"s", "sim", "y", "yes"}
+
+
+def _preview_agent_action(request: ApprovalRequest) -> str:
+    """Formata preview legível da ação manual antes da confirmação humana."""
+
+    lines = [
+        "[ação controlada] Confirmação humana necessária:",
+        f"  tool: {request.tool}",
+        f"  política: {request.decision.reason}",
+    ]
+    if request.plan_reason:
+        lines.append(f"  motivo do plano: {request.plan_reason}")
+    for key, val in request.arguments.items():
+        if isinstance(val, str):
+            shown = val if len(val) <= 240 else f"{val[:237]}..."
+        else:
+            shown = json.dumps(val, ensure_ascii=False)
+        lines.append(f"  {key}: {shown}")
+    if request.sensitive_reason:
+        lines.append(
+            f"  [AVISO D10] conteúdo potencialmente sensível: {request.sensitive_reason}"
+        )
+    return "\n".join(lines)
+
+
+def _confirm_agent_action(request: ApprovalRequest) -> bool:
+    """Mostra o preview em `stderr` e solicita aprovação humana explícita `[s/n]`."""
+
+    click.echo(_preview_agent_action(request), err=True)
+    try:
+        answer = (
+            click.prompt(
+                f"Aprovar execução de '{request.tool}'? [s/n]",
+                default="n",
+                show_default=False,
+                err=True,
+            )
+            .strip()
+            .casefold()
+        )
+    except (click.Abort, EOFError):
+        return False
     return answer in {"s", "sim", "y", "yes"}
 
 

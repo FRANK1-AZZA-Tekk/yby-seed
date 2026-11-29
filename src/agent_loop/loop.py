@@ -12,9 +12,9 @@ from typing import Any, Literal
 from pydantic import ValidationError
 
 from src.agent_loop.planner import Planner
-from src.engine.providers import ProviderError
 from src.agent_loop.schemas import AbortStep, FinishStep, ToolCallStep, format_validation_error
-from src.agent_loop.tools import ToolRegistry
+from src.agent_loop.tools import ApprovalDeniedError, ToolRegistry
+from src.engine.providers import ProviderError
 
 AgentStatus = Literal["completed", "aborted", "max_steps", "error"]
 
@@ -48,15 +48,21 @@ class ControlledAgentLoop:
         planner: Planner,
         max_iterations: int = 8,
         tool_timeout_seconds: float | None = 30.0,
+        max_write_actions: int = 1,
+        abort_on_denial: bool = False,
     ) -> None:
         if max_iterations < 1:
             raise ValueError("max_iterations deve ser >= 1")
         if tool_timeout_seconds is not None and tool_timeout_seconds <= 0:
             raise ValueError("tool_timeout_seconds deve ser positivo ou None")
+        if max_write_actions < 0:
+            raise ValueError("max_write_actions deve ser >= 0")
         self.registry = registry
         self.planner = planner
         self.max_iterations = max_iterations
         self.tool_timeout_seconds = tool_timeout_seconds
+        self.max_write_actions = max_write_actions
+        self.abort_on_denial = abort_on_denial
 
     def run(self, task: str) -> AgentRunResult:
         task = task.strip()
@@ -69,6 +75,7 @@ class ControlledAgentLoop:
 
         history: list[dict[str, object]] = []
         tools_blurb = self.registry.describe_for_prompt()
+        write_actions_used = 0
 
         for i in range(1, self.max_iterations + 1):
             try:
@@ -114,9 +121,38 @@ class ControlledAgentLoop:
                     "name": step.name,
                     "arguments": step.arguments,
                 }
+                if step.plan_reason:
+                    record["plan_reason"] = step.plan_reason
+                is_write_action = self.registry.is_write_action(step.name)
                 try:
-                    result = self._run_tool(step.name, step.arguments)
+                    if is_write_action and write_actions_used >= self.max_write_actions:
+                        raise PermissionError(
+                            f"limite de {self.max_write_actions} ação(ões) com efeito "
+                            "por rodada atingido"
+                        )
+                    result = self._run_tool(
+                        step.name,
+                        step.arguments,
+                        plan_reason=step.plan_reason,
+                    )
+                    if is_write_action:
+                        write_actions_used += 1
                     record["result"] = result
+                except ApprovalDeniedError as exc:
+                    record["error"] = str(exc)
+                    history.append(record)
+                    if self.abort_on_denial:
+                        return AgentRunResult(
+                            status="aborted",
+                            task=task,
+                            steps=_history_to_records(history),
+                            abort_reason=str(exc),
+                        )
+                    return AgentRunResult(
+                        status="error",
+                        task=task,
+                        steps=_history_to_records(history),
+                    )
                 except Exception as exc:
                     if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                         raise
@@ -137,7 +173,13 @@ class ControlledAgentLoop:
             abort_reason=f"limite de {self.max_iterations} iterações",
         )
 
-    def _run_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    def _run_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        *,
+        plan_reason: str | None = None,
+    ) -> dict[str, Any]:
         """Executa a tool com limite de **espera** pelo resultado (não cancela o handler).
 
         Em timeout, o loop retorna sem aguardar o fim da thread (`shutdown(wait=False)`).
@@ -146,7 +188,7 @@ class ControlledAgentLoop:
         roda antes, na thread principal, fora do limite de espera.
         """
 
-        call = self.registry.authorize(name, arguments)
+        call = self.registry.authorize(name, arguments, plan_reason=plan_reason)
         if self.tool_timeout_seconds is None:
             return self.registry.execute(call)
         pool = ThreadPoolExecutor(max_workers=1)

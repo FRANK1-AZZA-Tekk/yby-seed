@@ -57,7 +57,8 @@ class OllamaJsonPlanner:
         "Você é o planner do YBY SEED. Responda APENAS com um objeto JSON, sem markdown extra. "
         'Ações: {"action":"tool","name":"...","arguments":{...}} | '
         '{"action":"finish","answer":{...}} | {"action":"abort","reason":"..."}. '
-        "Use só tools listadas. Não invente tools."
+        "Use só tools listadas. Não invente tools. "
+        "Prefira leitura antes de escrita e proponha no máximo uma ação de escrita por tarefa."
     )
 
     def __init__(

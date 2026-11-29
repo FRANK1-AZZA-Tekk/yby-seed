@@ -13,13 +13,23 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from src.agent_loop.schemas import EchoArgs, VaultSearchArgs, format_validation_error
+from src.agent_loop.schemas import (
+    EchoArgs,
+    VaultNoteWriteArgs,
+    VaultSearchArgs,
+    format_validation_error,
+)
+from src.memory.auto_note import classify_sensitivity
 from src.memory.semantic import EmbeddingProvider
 from src.memory.vault import Vault, VaultError
 from src.safety.agent_policy import AgentPolicy, load_agent_policy
 from src.safety.policy import Decision
 
 T = TypeVar("T", bound=BaseModel)
+
+
+class ApprovalDeniedError(PermissionError):
+    """Aprovação humana negada ou canal de confirmação indisponível."""
 
 
 @dataclass(frozen=True)
@@ -37,6 +47,34 @@ class ApprovalRequest:
     tool: str
     arguments: dict[str, Any]
     decision: Decision
+    plan_reason: str | None = None
+    sensitive_reason: str | None = None
+
+
+def _collect_text_values(value: Any) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        parts: list[str] = []
+        for v in value.values():
+            parts.extend(_collect_text_values(v))
+        return parts
+    if isinstance(value, list):
+        parts = []
+        for item in value:
+            parts.extend(_collect_text_values(item))
+        return parts
+    return []
+
+
+def _detect_sensitive_arguments(arguments: dict[str, Any]) -> str | None:
+    joined = "\n".join(_collect_text_values(arguments)).strip()
+    if not joined:
+        return None
+    decision = classify_sensitivity(joined)
+    if decision.action != "run":
+        return decision.reason
+    return None
 
 
 Approver = Callable[[ApprovalRequest], bool]
@@ -75,6 +113,14 @@ class ToolRegistry:
     def names(self) -> list[str]:
         return sorted(self._tools)
 
+    def is_write_action(self, name: str) -> bool:
+        """Indica se a tool registrada tem risco com efeito (`risk != 'read'`) na política."""
+
+        if name not in self._tools:
+            return False
+        rule = self._policy.actions.get(name)
+        return rule is not None and rule.risk != "read"
+
     def describe_for_prompt(self) -> str:
         lines = []
         for name in self.names():
@@ -82,7 +128,13 @@ class ToolRegistry:
             lines.append(f"- {name}: {spec.description}")
         return "\n".join(lines)
 
-    def authorize(self, name: str, arguments: dict[str, Any]) -> AuthorizedCall:
+    def authorize(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        *,
+        plan_reason: str | None = None,
+    ) -> AuthorizedCall:
         """Valida e decide sem executar. Recusa levanta `PermissionError`."""
 
         if name not in self._tools:
@@ -97,12 +149,19 @@ class ToolRegistry:
             raise ValueError(format_validation_error(exc)) from exc
         if decision.action == "ask":
             if self._approve is None:
-                raise PermissionError(
+                raise ApprovalDeniedError(
                     f"tool {name!r} exige aprovação humana e não há canal de confirmação"
                 )
-            request = ApprovalRequest(name, parsed.model_dump(), decision)
+            dumped = parsed.model_dump()
+            request = ApprovalRequest(
+                name,
+                dumped,
+                decision,
+                plan_reason=plan_reason,
+                sensitive_reason=_detect_sensitive_arguments(dumped),
+            )
             if self._approve(request) is not True:
-                raise PermissionError(f"tool {name!r} não aprovada")
+                raise ApprovalDeniedError(f"tool {name!r} não aprovada")
         call = AuthorizedCall(tool=name, decision=decision, _spec=spec, _parsed=parsed)
         with self._lock:
             self._issued.add(call)
@@ -157,6 +216,16 @@ def _vault_search_semantic_handler_factory(
     return handler
 
 
+def _vault_note_write_handler_factory(vault: Vault) -> Callable[[BaseModel], dict[str, Any]]:
+    def handler(args: BaseModel) -> dict[str, Any]:
+        assert isinstance(args, VaultNoteWriteArgs)
+        path = vault.write_note(args.title, args.body)
+        rel = path.relative_to(vault.root).as_posix()
+        return {"ok": True, "name": rel, "title": args.title}
+
+    return handler
+
+
 def default_tool_registry(
     *,
     vault: Vault | None = None,
@@ -192,6 +261,17 @@ def default_tool_registry(
                 ),
                 args_model=VaultSearchArgs,
                 handler=_vault_search_semantic_handler_factory(vault, embedder=embedder),
+            )
+        )
+        registry.register(
+            ToolSpec(
+                name="vault_note_write",
+                description=(
+                    "Cria ou atualiza nota Markdown no vault "
+                    "(requer confirmação humana; argumentos: title, body)."
+                ),
+                args_model=VaultNoteWriteArgs,
+                handler=_vault_note_write_handler_factory(vault),
             )
         )
     return registry
