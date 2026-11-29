@@ -9,13 +9,14 @@ A memória do YBY é uma pasta de notas Markdown, no formato de um vault Obsidia
 - O Syncthing sincroniza a pasta com o servidor de casa. O YBY só lê e grava arquivos; não implementa o Syncthing.
 - Exemplos sem segredos: [syncthing/vault-folder.example.yaml](syncthing/vault-folder.example.yaml) e [examples/syncthing/](../examples/syncthing/).
 
-## Memória automática no `ask`
+## Memória automática no `ask` e no `agent`
 
-Após entregar uma resposta em `python yby.py ask` (inclusive em `--voice` / `listen`), o módulo `src/memory/auto_note.py` executa uma classificação híbrida 100% local (D3/D4/D5/D12): primeiro rejeita rapidamente saudações e perguntas simples (ex.: `"que horas são?"`, `"oi"`, `"explica uma lista"`) e grava diretamente via heurística rápida quando há sinais claros (`lembre que`, `prefiro`, `decidi`, `anote que`); apenas em turnos ambíguos consulta o Ollama local (`qwen2.5-coder:3b`, prompt few-shot em JSON `{"tipo": "fato|action|summary|nada", "resumo": "..."}` com timeout de 5s e validação manual). Se o Ollama local estiver offline, estourar o timeout ou devolver JSON inválido, a falha é registrada em `stderr` e o fluxo degrada com segurança para a heurística determinística sem interromper o `ask`. Quando `YBY_VAULT_PATH` está configurada e o conteúdo é memorizável, um resumo curto é gravado em `auto/` no vault e confirmado no terminal (e falado pelo Piper quando `--voice` está ativo).
+Após entregar uma resposta em `python yby.py ask` (inclusive em `--voice` / `listen`) ou ao concluir (`status == "completed"`) uma tarefa em `python yby.py agent`, o módulo `src/memory/auto_note.py` executa uma classificação híbrida 100% local (D3/D4/D5/D12): primeiro rejeita rapidamente saudações e perguntas simples (ex.: `"que horas são?"`, `"oi"`, `"explica uma lista"`) e grava diretamente via heurística rápida quando há sinais claros (`lembre que`, `prefiro`, `decidi`, `anote que`); apenas em turnos ambíguos consulta o Ollama local (`qwen2.5-coder:3b`, prompt few-shot em JSON `{"tipo": "fato|action|summary|nada", "resumo": "..."}` com timeout de 5s e validação manual). Se o Ollama local estiver offline, estourar o timeout ou devolver JSON inválido, a falha é registrada em `stderr` e o fluxo degrada com segurança para a heurística determinística sem interromper o comando. Quando `YBY_VAULT_PATH` está configurada e o conteúdo é memorizável, um resumo curto é gravado em `auto/` no vault e confirmado em `stderr` (e falado pelo Piper quando `--voice` está ativo).
 
-- Flag `--no-memory`: desabilita a gravação automática naquela execução (`python yby.py ask --no-memory "..."`).
+- Flag `--no-memory`: desabilita a gravação automática naquela execução (`python yby.py ask --no-memory "..."` ou `python yby.py agent --no-memory ...`).
 - Variável `YBY_AUTO_MEMORY`: `1` (padrão) habilita; `0` desabilita globalmente.
 - Segurança (D10): conteúdo com dados sensíveis (PII ou segredos) — tanto no caminho rápido quanto após classificação pelo LLM local — é classificado via `Decision` de `src/safety/policy.py` e nunca é gravado sem confirmação interativa `[s/n]`.
+- No `agent`: a memória automática roda apenas quando o loop termina em `completed` (nunca em `aborted`, `error` ou `max_steps`) e mantém todos os avisos e confirmações em `stderr`, preservando `stdout` estritamente JSON válido quando `--json` está ativo.
 
 ### Avaliação da classificação (`eval`)
 
@@ -89,6 +90,14 @@ O comando `yby recall` suporta dois modos 100% locais (D3, D5, D8, D12 — sem n
    - A sincronização é incremental (re-embebe apenas notas criadas ou alteradas) e remove notas apagadas.
    - **Fallback automático**: se o Ollama local estiver offline, o modelo não estiver baixado ou houver erro no índice SQLite, o comando emite um aviso em `stderr` e cai automaticamente para a busca por palavra-chave sem interromper o uso.
    - Aceita `-k` / `--limit` (padrão `3`) para ajustar quantas notas retornar.
+
+### Tool `vault_search_semantic` no `agent`
+
+Quando `YBY_VAULT_PATH` está configurada, o loop controlado `yby agent` registra a tool `vault_search_semantic` (além de `echo_json` e `vault_search`):
+
+- Política (`config/agent-policy.yaml`): `autonomy: autonomous`, `risk: read` (somente leitura nas notas; pode atualizar o índice derivado `.yby/semantic.sqlite3`).
+- Argumentos (`VaultSearchArgs`): `query` (texto da consulta) e `k` (1 a 10, padrão 3).
+- Retorno estruturado: `{"ok": true, "mode": "semantic"|"keyword", "hits": [{"name": "...", "score": ...}]}` — incluindo `"fallback_reason"` quando degrada automaticamente para busca por palavra-chave se os embeddings locais falharem.
 
 ## Registro de decisões de execução
 

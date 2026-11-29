@@ -14,6 +14,7 @@ from typing import Any, TypeVar
 from pydantic import BaseModel, ValidationError
 
 from src.agent_loop.schemas import EchoArgs, VaultSearchArgs, format_validation_error
+from src.memory.semantic import EmbeddingProvider
 from src.memory.vault import Vault, VaultError
 from src.safety.agent_policy import AgentPolicy, load_agent_policy
 from src.safety.policy import Decision
@@ -136,12 +137,33 @@ def _vault_search_handler_factory(vault: Vault) -> Callable[[BaseModel], dict[st
     return handler
 
 
+def _vault_search_semantic_handler_factory(
+    vault: Vault,
+    *,
+    embedder: EmbeddingProvider | None = None,
+) -> Callable[[BaseModel], dict[str, Any]]:
+    def handler(args: BaseModel) -> dict[str, Any]:
+        assert isinstance(args, VaultSearchArgs)
+        result = vault.search_semantic(args.query, k=args.k, embedder=embedder)
+        payload: dict[str, Any] = {
+            "ok": True,
+            "mode": result.mode,
+            "hits": [{"name": h.name, "score": round(h.score, 4)} for h in result.hits],
+        }
+        if result.fallback_reason:
+            payload["fallback_reason"] = result.fallback_reason
+        return payload
+
+    return handler
+
+
 def default_tool_registry(
     *,
     vault: Vault | None = None,
     include_vault: bool = True,
     policy: AgentPolicy | None = None,
     approve: Approver | None = None,
+    embedder: EmbeddingProvider | None = None,
 ) -> ToolRegistry:
     registry = ToolRegistry(policy=policy, approve=approve)
     registry.register(
@@ -161,6 +183,17 @@ def default_tool_registry(
                 handler=_vault_search_handler_factory(vault),
             )
         )
+        registry.register(
+            ToolSpec(
+                name="vault_search_semantic",
+                description=(
+                    "Busca semântica no vault via embeddings locais "
+                    "(somente leitura; fallback automático para palavra-chave)."
+                ),
+                args_model=VaultSearchArgs,
+                handler=_vault_search_semantic_handler_factory(vault, embedder=embedder),
+            )
+        )
     return registry
 
 
@@ -168,6 +201,7 @@ def vault_registry_or_skip(
     *,
     policy: AgentPolicy | None = None,
     approve: Approver | None = None,
+    embedder: EmbeddingProvider | None = None,
 ) -> ToolRegistry:
     """CLI: vault se configurado; senão só echo_json."""
 
@@ -179,4 +213,10 @@ def vault_registry_or_skip(
         return default_tool_registry(
             vault=None, include_vault=False, policy=policy, approve=approve
         )
-    return default_tool_registry(vault=vault, include_vault=True, policy=policy, approve=approve)
+    return default_tool_registry(
+        vault=vault,
+        include_vault=True,
+        policy=policy,
+        approve=approve,
+        embedder=embedder,
+    )
