@@ -59,11 +59,15 @@ class Vault:
 
     def write_note(self, name: str, body: str) -> Path:
         path = self._note_path(name)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        # Mesmo padrão do índice: crash no meio do write não deixa .md pela metade.
         temporary = path.with_suffix(path.suffix + ".tmp")
-        temporary.write_text(body, encoding="utf-8")
-        os.replace(temporary, path)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            # Mesmo padrão do índice: crash no meio do write não deixa .md pela metade.
+            temporary.write_text(body, encoding="utf-8")
+            os.replace(temporary, path)
+        except OSError as exc:
+            temporary.unlink(missing_ok=True)
+            raise VaultError(f"falha ao gravar nota '{name}': {exc}") from exc
         self._update_index(self._relative(path), body)
         return path
 
@@ -71,14 +75,21 @@ class Vault:
         path = self._note_path(name)
         if not path.is_file():
             raise VaultError(f"nota inexistente: {name}")
-        return path.read_text(encoding="utf-8")
+        try:
+            return path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            raise VaultError(f"falha ao ler nota '{name}': {exc}") from exc
 
     def list_notes(self) -> list[str]:
+        root_resolved = self.root.resolve()
         notes: list[str] = []
         for path in self.root.rglob("*.md"):
-            if ".yby" in path.parts:
+            if ".yby" in path.parts or not path.is_file():
                 continue
-            notes.append(self._relative(path))
+            rel = self._relative_or_none(path, root_resolved)
+            if rel is None or ".yby" in Path(rel).parts:
+                continue
+            notes.append(rel)
         return sorted(notes)
 
     def search(self, query: str, k: int = 3) -> list[Hit]:
@@ -107,8 +118,13 @@ class Vault:
 
         if k <= 0:
             return SearchResult(hits=[], mode="semantic")
+        owned_provider: OllamaEmbeddingClient | None = None
         try:
-            provider = embedder if embedder is not None else OllamaEmbeddingClient()
+            if embedder is not None:
+                provider: EmbeddingProvider = embedder
+            else:
+                owned_provider = OllamaEmbeddingClient()
+                provider = owned_provider
             semantic_hits = self.semantic_index.search(
                 query,
                 embedder=provider,
@@ -127,6 +143,11 @@ class Vault:
                 mode="keyword",
                 fallback_reason=str(exc),
             )
+        finally:
+            if owned_provider is not None:
+                closer = getattr(owned_provider, "close", None)
+                if callable(closer):
+                    closer()
 
     def _note_path(self, name: str) -> Path:
         cleaned = name.strip().replace("\\", "/")
@@ -134,15 +155,26 @@ class Vault:
             raise VaultError("nome de nota inválido")
         if not cleaned.endswith(".md"):
             cleaned = f"{cleaned}.md"
+        root_resolved = self.root.resolve()
         path = (self.root / cleaned).resolve()
         try:
-            path.relative_to(self.root.resolve())
+            rel = path.relative_to(root_resolved)
         except ValueError as exc:
             raise VaultError("a nota precisa ficar dentro do vault") from exc
+        if ".yby" in rel.parts:
+            raise VaultError("não é permitido acessar a pasta interna .yby")
         return path
 
-    def _relative(self, path: Path) -> str:
-        return path.resolve().relative_to(self.root.resolve()).as_posix()
+    def _relative(self, path: Path, root_resolved: Path | None = None) -> str:
+        base = root_resolved if root_resolved is not None else self.root.resolve()
+        return path.resolve().relative_to(base).as_posix()
+
+    @staticmethod
+    def _relative_or_none(path: Path, root_resolved: Path) -> str | None:
+        try:
+            return path.resolve().relative_to(root_resolved).as_posix()
+        except (OSError, ValueError):
+            return None
 
     def _load_records(self) -> dict[str, tuple[list[float], float]]:
         if not self.index_path.is_file():
@@ -191,10 +223,13 @@ class Vault:
         records = self._load_records()
         changed = False
         seen: set[str] = set()
+        root_resolved = self.root.resolve()
         for path in self.root.rglob("*.md"):
-            if ".yby" in path.parts:
+            if ".yby" in path.parts or not path.is_file():
                 continue
-            rel = self._relative(path)
+            rel = self._relative_or_none(path, root_resolved)
+            if rel is None or ".yby" in Path(rel).parts:
+                continue
             seen.add(rel)
             try:
                 mtime = path.stat().st_mtime
@@ -205,7 +240,7 @@ class Vault:
                 continue
             try:
                 body = path.read_text(encoding="utf-8")
-            except OSError:
+            except (OSError, UnicodeError):
                 continue
             records[rel] = (_vector(body), mtime)
             changed = True
