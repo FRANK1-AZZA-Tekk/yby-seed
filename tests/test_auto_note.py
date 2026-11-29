@@ -623,6 +623,42 @@ def test_fallback_quando_llm_retorna_json_invalido(
     assert "falha no classificador local" in errors[0]
 
 
+def test_heuristica_refinada_novos_padroes_e_sem_falso_positivo() -> None:
+    assert (
+        detect_memorizable("Tenho que pagar o seguro antes de sexta.", "Entendido.").category
+        == "lembrete"
+    )
+    assert (
+        detect_memorizable("Preciso comprar pilhas recarregáveis amanhã.", "Certo.").category
+        == "lembrete"
+    )
+    assert (
+        detect_memorizable("Na terça-feira vou atualizar o firmware do sensor.", "Ok.").category
+        == "lembrete"
+    )
+    assert (
+        detect_memorizable("Uso Fedora no notebook para desenvolver em Python.", "Ok.").category
+        == "fato"
+    )
+    assert (
+        detect_memorizable("Estou desenvolvendo um painel local de telemetria.", "Ok.").category
+        == "summary"
+    )
+
+    # Guardas contra falso positivo em perguntas ou estados efêmeros.
+    assert detect_memorizable("Como uso git no PC?", "Rode git init na pasta.") is None
+    assert detect_memorizable("Preciso de ajuda com listas em Python.", "Claro.") is None
+    assert detect_memorizable("Estou com sono depois do almoço.", "Descanse um pouco.") is None
+
+
+def test_few_shot_prompt_conciso_e_cobre_quatro_tipos() -> None:
+    from src.memory.auto_note import LLM_CLASSIFIER_FEW_SHOT_PROMPT
+
+    for kind in ('"tipo": "fato"', '"tipo": "action"', '"tipo": "summary"', '"tipo": "nada"'):
+        assert kind in LLM_CLASSIFIER_FEW_SHOT_PROMPT
+    assert len(LLM_CLASSIFIER_FEW_SHOT_PROMPT) <= 2200
+
+
 def test_parse_llm_classification_aceita_cerca_markdown() -> None:
     parsed = parse_llm_classification(
         '```json\n{"tipo": "fato", "resumo": "Equipamento principal usa Debian 12."}\n```'

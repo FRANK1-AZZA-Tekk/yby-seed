@@ -415,7 +415,7 @@ def test_memory_eval_heuristica_baseline() -> None:
 
     assert metrics.false_positives == 0
     assert metrics.sensitivity_accuracy == pytest.approx(1.0)
-    assert 0.0 < metrics.accuracy <= 1.0
+    assert metrics.accuracy >= 0.80
 
 
 def test_memory_eval_classificador_hibrido_ollama() -> None:

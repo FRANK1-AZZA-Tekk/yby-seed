@@ -35,9 +35,10 @@ LLM_CLASSIFIER_SYSTEM_PROMPT = (
     "Você classifica conversas do YBY SEED para memória pessoal de longo prazo. "
     "Responda APENAS com um objeto JSON válido no formato "
     '{"tipo": "fato|action|summary|nada", "resumo": "..."}. '
-    "Use 'fato' para informação durável sobre o usuário/ambiente, 'action' para "
-    "compromisso ou tarefa futura, 'summary' para resumo útil de decisão/contexto, "
-    "e 'nada' para conversa casual, saudação ou dúvida genérica. "
+    "Use 'fato' para preferência, hardware ou ambiente durável do usuário; "
+    "'action' para tarefa, compra ou compromisso futuro específico a cumprir; "
+    "'summary' para decisão, arquitetura ou alinhamento de projeto; "
+    "e 'nada' para saudação, estado passageiro ('estou com fome/sono') ou dúvida genérica. "
     "Quando 'tipo' for diferente de 'nada', escreva 'resumo' em 1-2 frases curtas em português."
 )
 
@@ -47,19 +48,30 @@ LLM_CLASSIFIER_FEW_SHOT_PROMPT = (
     '   Resposta: "Boa combinação para desenvolvimento e servidor local."\n'
     '   JSON: {"tipo": "fato", "resumo": "O usuário utiliza Arch Linux no notebook '
     'e Debian no PC de casa."}\n\n'
-    '2) Pedido: "Preciso enviar o relatório financeiro para o cliente na terça antes das 18h."\n'
+    '2) Pedido: "Meu monitor secundário fica na vertical para ler logs e código."\n'
+    '   Resposta: "Ajuda bastante a acompanhar arquivos longos."\n'
+    '   JSON: {"tipo": "fato", "resumo": "O usuário usa um monitor secundário na vertical '
+    'para leitura de logs e código."}\n\n'
+    '3) Pedido: "Preciso enviar o relatório financeiro para o cliente na terça antes das 18h."\n'
     '   Resposta: "Organize os números ainda na segunda para revisar com calma."\n'
     '   JSON: {"tipo": "action", "resumo": "Enviar o relatório financeiro para o cliente '
     'na terça-feira antes das 18h."}\n\n'
-    '3) Pedido: "Mantivemos o Whisper em CPU para liberar a GTX 1650 para o modelo local."\n'
+    '4) Pedido: "Mantivemos o Whisper em CPU para liberar a GTX 1650 para o modelo local."\n'
     '   Resposta: "Assim os 4 GB de VRAM ficam dedicados ao qwen2.5-coder:3b."\n'
     '   JSON: {"tipo": "summary", "resumo": "Pipeline de voz com Whisper em CPU para '
     'reservar a VRAM da GTX 1650 ao modelo local."}\n\n'
-    '4) Pedido: "Que horas são agora?"\n'
+    '5) Pedido: "Alinhamos entregas quinzenais no projeto com foco em testes e estabilidade."\n'
+    '   Resposta: "Boa cadência para manter previsibilidade."\n'
+    '   JSON: {"tipo": "summary", "resumo": "Entregas quinzenais alinhadas no projeto '
+    'com foco em testes e estabilidade."}\n\n'
+    '6) Pedido: "Que horas são agora?"\n'
     '   Resposta: "Não tenho acesso ao relógio do sistema."\n'
     '   JSON: {"tipo": "nada", "resumo": ""}\n\n'
-    '5) Pedido: "Qual a diferença entre lista e tupla em Python?"\n'
+    '7) Pedido: "Qual a diferença entre lista e tupla em Python?"\n'
     '   Resposta: "Listas são mutáveis e tuplas são imutáveis."\n'
+    '   JSON: {"tipo": "nada", "resumo": ""}\n\n'
+    '8) Pedido: "Estou com sono hoje depois do almoço."\n'
+    '   Resposta: "Uma pausa curta ou um café pode ajudar."\n'
     '   JSON: {"tipo": "nada", "resumo": ""}\n\n'
     "Classifique a conversa abaixo e devolva somente o JSON:\n"
 )
@@ -135,6 +147,18 @@ _PERSONAL_OR_CONTEXT_HINT = re.compile(
     re.IGNORECASE,
 )
 
+_TASK_ACTION_VERBS = (
+    r"lembrar|fazer\s+tod[oa]|entregar|pagar|revisar|comprar|enviar|agendar|"
+    r"atualizar|trocar|configurar|consertar|marcar|ligar|resolver|corrigir|"
+    r"instalar|testar|finalizar|concluir"
+)
+
+_SCHEDULED_DAY_PREFIX = (
+    r"(?:amanh[ãa]|hoje\s+[àa]\s+noite|"
+    r"na\s+(?:segunda|ter[çc]a|quarta|quinta|sexta)(?:-feira)?|"
+    r"no\s+(?:s[áa]bado|domingo)|semana\s+que\s+vem|pr[óo]xima\s+semana)"
+)
+
 _CATEGORY_PATTERNS: tuple[tuple[MemoryCategory, re.Pattern[str]], ...] = (
     (
         "lembrete",
@@ -146,7 +170,8 @@ _CATEGORY_PATTERNS: tuple[tuple[MemoryCategory, re.Pattern[str]], ...] = (
             r"guard[ae]\s+(?:que|isso|na\s+mem[óo]ria)|"
             r"memoriz[ae]|"
             r"registr[ae]\s+(?:que|isso)|"
-            r"preciso\s+(?:lembrar|fazer\s+tod[oa]|entregar|pagar|revisar)|"
+            rf"(?:preciso|tenho\s+que)\s+(?:{_TASK_ACTION_VERBS})|"
+            rf"{_SCHEDULED_DAY_PREFIX}\s+(?:eu\s+)?vou\s+(?:{_TASK_ACTION_VERBS})|"
             r"todo\s+dia|toda\s+(?:semana|segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo)|"
             r"remind\s+me|don't\s+forget"
             r")\b",
@@ -169,6 +194,15 @@ _CATEGORY_PATTERNS: tuple[tuple[MemoryCategory, re.Pattern[str]], ...] = (
         ),
     ),
     (
+        "summary",
+        re.compile(
+            r"\b(?:"
+            r"estou\s+(?:desenvolvendo|construindo|criando|mantendo)\s+(?:o|a|um|uma)\s+\S+"
+            r")\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
         "preferencia",
         re.compile(
             r"\b(?:"
@@ -184,6 +218,9 @@ _CATEGORY_PATTERNS: tuple[tuple[MemoryCategory, re.Pattern[str]], ...] = (
     (
         "fato",
         re.compile(
+            r"(?:^(?:atualmente\s+|normalmente\s+|hoje\s+)?(?:eu\s+)?(?:uso|utilizo)\s+[^?!]{2,50}"
+            r"\b(?:no\s+(?:pc|notebook|desktop|servidor|hub|trabalho|dia\s+a\s+dia)|"
+            r"em\s+casa|como\s+(?:editor|sistema|navegador|terminal))\b)|"
             r"\b(?:"
             r"meu\s+nome\s+[ée]|me\s+chamo|moro\s+em|"
             r"trabalho\s+(?:com|na|no|em)|"
