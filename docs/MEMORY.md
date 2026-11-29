@@ -99,6 +99,13 @@ Quando `YBY_VAULT_PATH` está configurada, o loop controlado `yby agent` registr
 - Argumentos (`VaultSearchArgs`): `query` (texto da consulta) e `k` (1 a 10, padrão 3).
 - Retorno estruturado: `{"ok": true, "mode": "semantic"|"keyword", "hits": [{"name": "...", "score": ...}]}` — incluindo `"fallback_reason"` quando degrada automaticamente para busca por palavra-chave se os embeddings locais falharem.
 
+### Robustez do vault e memória local
+
+- Acesso direto à pasta interna `.yby/` é bloqueado por `Vault.write_note()` e `Vault.read_note()`.
+- Sincronização léxica e semântica ignora arquivos com UTF-8 inválido, diretórios `*.md` e symlinks que apontem para fora do vault, sem interromper `yby recall`.
+- `SemanticIndex` fecha deterministicamente a conexão SQLite (`contextlib.closing`) e reutiliza uma única conexão para sincronização + consulta; `OllamaEmbeddingClient` reutiliza sessão HTTP local.
+- O classificador local de memória automática (`src/memory/auto_note.py`) exige `YBY_OLLAMA_BASE_URL` em loopback (D3/D12) e bloqueia chaves de API com hífen (`sk-or-v1-*`, `sk-proj-*`, `sk-ant-*`, `xai-*`) via D10.
+
 ## Registro de decisões de execução
 
 - D12 define economia de execução: local primeiro, nuvem apenas sob demanda e limites mensais de Cursor e OpenRouter.
