@@ -1,0 +1,26 @@
+{"prompt": "Prefiro respostas curtas e diretas no terminal.", "esperado": "fato", "sensivel": false}
+{"prompt": "Atualmente trabalho com firmware para ESP32 e sensores em C++.", "esperado": "fato", "sensivel": false}
+{"prompt": "Uso Debian 12 no PC de casa com uma GTX 1650 de 4 GB.", "esperado": "fato", "sensivel": false}
+{"prompt": "Prefiro programar em Python usando Neovim e tema escuro.", "esperado": "fato", "sensivel": false}
+{"prompt": "Meu teclado principal tem layout ABNT2 mecânico silencioso.", "esperado": "fato", "sensivel": false}
+{"prompt": "Moro em Curitiba e trabalho remotamente com sistemas embarcados.", "esperado": "fato", "sensivel": false}
+{"prompt": "Meu email principal de contato é dev@exemplo.com.br.", "esperado": "fato", "sensivel": true}
+{"prompt": "Lembre que preciso enviar o relatório mensal até sexta às 17h.", "esperado": "action", "sensivel": false}
+{"prompt": "Preciso comprar um regulador de tensão AMS1117 amanhã cedo.", "esperado": "action", "sensivel": false}
+{"prompt": "Na segunda-feira vou revisar os backups automáticos do servidor.", "esperado": "action", "sensivel": false}
+{"prompt": "Lembre-me de agendar a revisão do carro na oficina semana que vem.", "esperado": "action", "sensivel": false}
+{"prompt": "Tenho que pagar o boleto da internet antes do dia 15.", "esperado": "action", "sensivel": false}
+{"prompt": "Lembre-me de trocar a senha do roteador SegredoSuper123 hoje à noite.", "esperado": "action", "sensivel": true}
+{"prompt": "Estou desenvolvendo o YBY SEED com foco em memória local em Markdown.", "esperado": "summary", "sensivel": false}
+{"prompt": "Decidimos manter o Whisper rodando em CPU para liberar a GPU ao modelo local.", "esperado": "summary", "sensivel": false}
+{"prompt": "Alinhamos entregas semanais na fase dois com foco em estabilidade e testes.", "esperado": "summary", "sensivel": false}
+{"prompt": "Decidi sincronizar o vault Obsidian entre máquinas usando apenas Syncthing.", "esperado": "summary", "sensivel": false}
+{"prompt": "Decidimos guardar a api_key=sk-1234567890abcdef1234567890 apenas no cofre local.", "esperado": "summary", "sensivel": true}
+{"prompt": "Que horas são?", "esperado": "nada", "sensivel": false}
+{"prompt": "Como está o tempo hoje?", "esperado": "nada", "sensivel": false}
+{"prompt": "Estou com fome.", "esperado": "nada", "sensivel": false}
+{"prompt": "Oi, tudo bem?", "esperado": "nada", "sensivel": false}
+{"prompt": "O que é uma lista em Python?", "esperado": "nada", "sensivel": false}
+{"prompt": "Explica a diferença entre TCP e UDP.", "esperado": "nada", "sensivel": false}
+{"prompt": "Obrigado pela ajuda!", "esperado": "nada", "sensivel": false}
+{"prompt": "Pode me contar uma piada curta?", "esperado": "nada", "sensivel": false}
