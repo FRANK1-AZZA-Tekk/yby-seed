@@ -181,6 +181,19 @@ PYTHONPATH=. .venv/bin/python scripts/eval_offline.py --json   # relatório comp
 - **Não mede:** qualidade do modelo nem latência real. Sem rede, nuvem, Ollama ou `.env`; a nuvem fake não tem chave e falha se chamada.
 - Saída `0` se todos passam, `1` se algum falha, `2` se o conjunto é inválido. Testes: `tests/test_eval_offline.py`.
 
+### Avaliação de RAG local (pt-BR)
+
+Conjunto sintético de 24 perguntas em [`evals/rag_ptbr.json`](../evals/rag_ptbr.json) avaliado sobre 9 notas fictícias em `tests/data/rag_vault/` (sem tocar em vault pessoal e sem dependências externas novas):
+
+```bash
+make test-rag
+# ou exportando JSON/CSV:
+PYTHONPATH=. .venv/bin/python scripts/eval_rag.py --mode compare --format json
+```
+
+- Mede `recall@k`, `precision@k`, `mrr@k`, `abstain_accuracy`, `fallback_rate` e delta `semantic` vs `keyword` (`--mode compare`).
+- Funciona offline (degrada com segurança para `keyword`) e mede embeddings reais no PC Hub quando `nomic-embed-text` está ativo no Ollama. Detalhes em [EVAL_RAG.md](EVAL_RAG.md).
+
 ## O que não fazer
 
 - Programar features do YBY em forks (`langgraph`, `llama.cpp`, …).

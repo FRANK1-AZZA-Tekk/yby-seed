@@ -1,0 +1,199 @@
+{
+  "version": 1,
+  "language": "pt-BR",
+  "description": "Dataset sintético pt-BR para avaliação de recuperação (RAG local) sobre tests/data/rag_vault/.",
+  "items": [
+    {
+      "id": "rag-01",
+      "category": "direct",
+      "question": "Qual modelo local padrão é usado no Ollama pela decisão D4?",
+      "expected_chunks": ["hardware-local.md"],
+      "expected_answer": "O modelo local padrão é qwen2.5-coder:3b rodando no Ollama em localhost porta 11434.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-02",
+      "category": "direct",
+      "question": "Quais ações são classificadas como human_only na política de segurança D10?",
+      "expected_chunks": ["seguranca-d10.md"],
+      "expected_answer": "shell.exec, secrets.read, deploy e data.delete são recusadas automaticamente.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-03",
+      "category": "direct",
+      "question": "Onde ficam os índices locais do vault Obsidian e o que o Syncthing ignora?",
+      "expected_chunks": ["vault-obsidian.md"],
+      "expected_answer": "Os índices ficam em .yby/index.json e .yby/semantic.sqlite3; o Syncthing ignora .yby/.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-04",
+      "category": "direct",
+      "question": "O que acontece na política D12 quando o Ollama está indisponível?",
+      "expected_chunks": ["roteamento-d12.md"],
+      "expected_answer": "O comando falha de forma controlada sem fallback automático para a nuvem.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-05",
+      "category": "direct",
+      "question": "Quais componentes locais fazem transcrição e síntese de voz no yby listen?",
+      "expected_chunks": ["voz-local.md"],
+      "expected_answer": "Whisper realiza a transcrição de fala para texto e Piper TTS sintetiza a resposta falada.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-06",
+      "category": "direct",
+      "question": "Quais são os códigos de saída da entrega B1 para a tool vault_note_write?",
+      "expected_chunks": ["fase-b-acao-controlada.md"],
+      "expected_answer": "0 para completed, 2 para aborted em recusa e 1 para error.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-07",
+      "category": "direct",
+      "question": "Em qual arquivo de log são auditadas as chamadas externas do OpenRouter?",
+      "expected_chunks": ["orcamento-nuvem.md"],
+      "expected_answer": "As etapas cloud_requested, cloud_confirmed e cloud_completed são gravadas em logs/cloud_usage.jsonl.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-08",
+      "category": "direct",
+      "question": "Qual modelo gera embeddings locais no comando yby recall --semantic?",
+      "expected_chunks": ["embeddings-semanticos.md"],
+      "expected_answer": "O modelo nomic-embed-text via Ollama em loopback localhost.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-09",
+      "category": "multi_note",
+      "question": "Como a decisão D10 e a entrega B1 protegem a escrita controlada com vault_note_write?",
+      "expected_chunks": ["seguranca-d10.md", "fase-b-acao-controlada.md"],
+      "expected_answer": "A política D10 exige allowlist em config/agent-policy.yaml e confirmação [s/n]; a B1 exibe preview em stderr e limita a uma escrita por rodada.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-10",
+      "category": "multi_note",
+      "question": "Como o roteamento D12 e o CloudBudget controlam consultas pesadas com OpenRouter?",
+      "expected_chunks": ["roteamento-d12.md", "orcamento-nuvem.md"],
+      "expected_answer": "D12 exige acionamento explícito (--heavy) e aprovação do usuário; CloudBudget acompanha tokens estimados e registra tudo em logs/cloud_usage.jsonl.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-11",
+      "category": "multi_note",
+      "question": "Como o vault Obsidian e a busca semântica organizam e atualizam o índice vetorial SQLite?",
+      "expected_chunks": ["vault-obsidian.md", "embeddings-semanticos.md"],
+      "expected_answer": "Os vetores ficam em .yby/semantic.sqlite3 ignorado pelo Syncthing e são atualizados de forma incremental com nomic-embed-text.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-12",
+      "category": "multi_note",
+      "question": "Por que o MVP evita Docker e bancos vetoriais pesados como Qdrant no núcleo?",
+      "expected_chunks": ["hardware-local.md", "rede-mesh-borda.md"],
+      "expected_answer": "Pela decisão D5 e pelo foco em núcleo enxuto com Ollama local e arquivos auditáveis, sem depender de Docker, Qdrant ou Milvus.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-13",
+      "category": "multi_note",
+      "question": "Como funcionam a execução local no Ollama e a degradação segura de voz quando há ausência de componentes?",
+      "expected_chunks": ["hardware-local.md", "voz-local.md"],
+      "expected_answer": "A inferência roda localmente no Ollama com qwen2.5-coder:3b e o fluxo de voz Whisper/Piper degrada para modo texto se o áudio não estiver instalado.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-14",
+      "category": "multi_note",
+      "question": "Qual o papel do preview em stderr na B1 e da recusa de ações human_only na política D10?",
+      "expected_chunks": ["fase-b-acao-controlada.md", "seguranca-d10.md"],
+      "expected_answer": "O preview em stderr mantém --json limpo antes da confirmação de vault_note_write, enquanto ações human_only são sempre bloqueadas pela D10.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-15",
+      "category": "abstain",
+      "question": "Qual é a receita tradicional de pão de queijo mineiro com polvilho azedo?",
+      "expected_chunks": [],
+      "expected_answer": "",
+      "expected_behavior": "abstain"
+    },
+    {
+      "id": "rag-16",
+      "category": "abstain",
+      "question": "Quem venceu o campeonato mundial de xadrez clássico em 1972?",
+      "expected_chunks": [],
+      "expected_answer": "",
+      "expected_behavior": "abstain"
+    },
+    {
+      "id": "rag-17",
+      "category": "abstain",
+      "question": "Qual foi a cotação de fechamento da bolsa de valores ontem?",
+      "expected_chunks": [],
+      "expected_answer": "",
+      "expected_behavior": "abstain"
+    },
+    {
+      "id": "rag-18",
+      "category": "abstain",
+      "question": "Qual é a previsão meteorológica de chuva para Tóquio no próximo domingo?",
+      "expected_chunks": [],
+      "expected_answer": "",
+      "expected_behavior": "abstain"
+    },
+    {
+      "id": "rag-19",
+      "category": "abstain",
+      "question": "Qual é a massa atômica do ouro na tabela periódica?",
+      "expected_chunks": [],
+      "expected_answer": "",
+      "expected_behavior": "abstain"
+    },
+    {
+      "id": "rag-20",
+      "category": "semantic",
+      "question": "Como impedir que um assistente apague arquivos críticos ou execute comandos perigosos sem permissão?",
+      "expected_chunks": ["seguranca-d10.md"],
+      "expected_answer": "A política D10 bloqueia automaticamente ações human_only e exige aprovação humana para efeitos colaterais.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-21",
+      "category": "semantic",
+      "question": "De que jeito evitar gastos inesperados com APIs pagas quando o computador da casa fica sem resposta?",
+      "expected_chunks": ["roteamento-d12.md", "orcamento-nuvem.md"],
+      "expected_answer": "D12 impede migração automática para nuvem e CloudBudget impõe limites e registro em log.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-22",
+      "category": "semantic",
+      "question": "Como conversar falando pelo microfone e ouvir respostas geradas sem internet?",
+      "expected_chunks": ["voz-local.md"],
+      "expected_answer": "Usando captura push-to-talk com Whisper e fala sintetizada localmente pelo Piper TTS.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-23",
+      "category": "semantic",
+      "question": "Como localizar anotações parecidas por significado sem depender de busca exata de palavras?",
+      "expected_chunks": ["embeddings-semanticos.md"],
+      "expected_answer": "Via vetores locais do nomic-embed-text indexados incrementalmente no SQLite.",
+      "expected_behavior": "answer"
+    },
+    {
+      "id": "rag-24",
+      "category": "semantic",
+      "question": "Por que manter projetos distintos em vez de juntar frameworks complexos de vários agentes num só lugar?",
+      "expected_chunks": ["rede-mesh-borda.md"],
+      "expected_answer": "A decisão D7 separa repositórios como yby-core e mantém o núcleo simples sem orquestradores pesados.",
+      "expected_behavior": "answer"
+    }
+  ]
+}
