@@ -17,8 +17,8 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
         r"password|passwd|token|authorization)\b\s*[:=]\s*['\"]?([^\s'\"]+)"
     ),
     re.compile(r"(?i)\bBearer\s+[A-Za-z0-9\-._~+/]+=*"),
-    re.compile(r"\bsk-[A-Za-z0-9]{16,}\b"),
-    re.compile(r"\bxai-[A-Za-z0-9]{16,}\b"),
+    re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b"),
+    re.compile(r"\bxai-[A-Za-z0-9_-]{16,}\b"),
     re.compile(r"\bghp_[A-Za-z0-9]{20,}\b"),
     re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"),
     re.compile(r"\bOR_[A-Za-z0-9]{16,}\b"),

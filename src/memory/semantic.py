@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import ipaddress
 import math
@@ -165,11 +166,30 @@ class OllamaEmbeddingClient:
             else _env_float("YBY_EMBED_TIMEOUT", DEFAULT_EMBED_TIMEOUT)
         )
         self._session = session
+        self._owns_session = False
+
+    def _get_client(self) -> Any:
+        if self._session is None:
+            self._session = requests.Session()
+            self._owns_session = True
+        return self._session
+
+    def close(self) -> None:
+        if self._owns_session and self._session is not None:
+            self._session.close()
+            self._session = None
+            self._owns_session = False
+
+    def __enter__(self) -> OllamaEmbeddingClient:
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
-        client = self._session or requests
+        client = self._get_client()
         batch_url = f"{self.base_url}/api/embed"
         try:
             response = client.post(
@@ -288,106 +308,121 @@ class SemanticIndex:
         conn.execute("CREATE INDEX IF NOT EXISTS idx_chunks_note ON chunks(note_name)")
         return conn
 
-    def _relative(self, path: Path) -> str:
-        return path.resolve().relative_to(self.vault_root.resolve()).as_posix()
+    def _relative(self, path: Path, root_resolved: Path | None = None) -> str:
+        base = root_resolved if root_resolved is not None else self.vault_root.resolve()
+        return path.resolve().relative_to(base).as_posix()
+
+    @staticmethod
+    def _relative_or_none(path: Path, root_resolved: Path) -> str | None:
+        try:
+            return path.resolve().relative_to(root_resolved).as_posix()
+        except (OSError, ValueError):
+            return None
 
     def sync(self, embedder: EmbeddingProvider) -> int:
         """Sincroniza notas novas/editadas/removidas no índice SQLite."""
 
-        with self._connect() as conn:
-            row = conn.execute("SELECT value FROM meta WHERE key = 'model'").fetchone()
-            stored_model = row[0] if row else None
-            model_changed = stored_model is not None and stored_model != embedder.model
+        with contextlib.closing(self._connect()) as conn:
+            with conn:
+                return self._sync_with_conn(conn, embedder)
 
-            existing: dict[str, tuple[float, str]] = {}
-            if not model_changed:
-                for name, mtime, content_hash in conn.execute(
-                    "SELECT note_name, MAX(mtime), MIN(content_hash) FROM chunks GROUP BY note_name"
-                ):
-                    existing[name] = (float(mtime), str(content_hash))
+    def _sync_with_conn(self, conn: sqlite3.Connection, embedder: EmbeddingProvider) -> int:
+        row = conn.execute("SELECT value FROM meta WHERE key = 'model'").fetchone()
+        stored_model = row[0] if row else None
+        model_changed = stored_model is not None and stored_model != embedder.model
 
-            seen: set[str] = set()
-            to_embed: list[tuple[str, float, str, list[str]]] = []
-            mtime_updates: list[tuple[float, str]] = []
+        existing: dict[str, tuple[float, str]] = {}
+        if not model_changed:
+            for name, mtime, content_hash in conn.execute(
+                "SELECT note_name, MAX(mtime), MIN(content_hash) FROM chunks GROUP BY note_name"
+            ):
+                existing[name] = (float(mtime), str(content_hash))
 
-            for path in sorted(self.vault_root.rglob("*.md")):
-                if ".yby" in path.parts:
-                    continue
-                rel = self._relative(path)
-                seen.add(rel)
-                try:
-                    mtime = path.stat().st_mtime
-                except OSError:
-                    continue
-                cached = existing.get(rel)
-                if cached is not None and cached[0] >= mtime:
-                    continue
-                try:
-                    body = path.read_text(encoding="utf-8")
-                except (OSError, UnicodeError):
-                    continue
-                digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
-                if cached is not None and cached[1] == digest:
-                    mtime_updates.append((mtime, rel))
-                    continue
-                chunks = chunk_markdown(body)
-                to_embed.append((rel, mtime, digest, chunks))
+        seen: set[str] = set()
+        to_embed: list[tuple[str, float, str, list[str]]] = []
+        mtime_updates: list[tuple[float, str]] = []
+        root_resolved = self.vault_root.resolve()
 
-            # Calcula todos os novos embeddings ANTES de mutar o banco.
-            flat_texts: list[str] = []
-            flat_meta: list[tuple[str, int, float, str]] = []
-            for rel, mtime, digest, chunks in to_embed:
-                for idx, chunk in enumerate(chunks):
-                    flat_texts.append(chunk)
-                    flat_meta.append((rel, idx, mtime, digest))
+        for path in sorted(self.vault_root.rglob("*.md")):
+            if ".yby" in path.parts or not path.is_file():
+                continue
+            rel = self._relative_or_none(path, root_resolved)
+            if rel is None or ".yby" in Path(rel).parts:
+                continue
+            seen.add(rel)
+            try:
+                mtime = path.stat().st_mtime
+            except OSError:
+                continue
+            cached = existing.get(rel)
+            if cached is not None and cached[0] >= mtime:
+                continue
+            try:
+                body = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeError):
+                continue
+            digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+            if cached is not None and cached[1] == digest:
+                mtime_updates.append((mtime, rel))
+                continue
+            chunks = chunk_markdown(body)
+            to_embed.append((rel, mtime, digest, chunks))
 
-            embedded_rows: list[tuple[str, int, float, str, int, bytes]] = []
-            for start in range(0, len(flat_texts), _EMBED_BATCH_SIZE):
-                batch_texts = flat_texts[start : start + _EMBED_BATCH_SIZE]
-                batch_meta = flat_meta[start : start + _EMBED_BATCH_SIZE]
-                raw_vectors = embedder.embed(batch_texts)
-                if len(raw_vectors) != len(batch_texts):
-                    raise EmbeddingUnavailableError(
-                        "provedor devolveu quantidade incorreta de embeddings"
-                    )
-                for (rel, idx, mtime, digest), raw_vec in zip(
-                    batch_meta, raw_vectors, strict=True
-                ):
-                    norm_vec = _normalize_vector(raw_vec)
-                    embedded_rows.append(
-                        (rel, idx, mtime, digest, len(norm_vec), norm_vec.tobytes())
-                    )
+        # Calcula todos os novos embeddings ANTES de mutar o banco.
+        flat_texts: list[str] = []
+        flat_meta: list[tuple[str, int, float, str]] = []
+        for rel, mtime, digest, chunks in to_embed:
+            for idx, chunk in enumerate(chunks):
+                flat_texts.append(chunk)
+                flat_meta.append((rel, idx, mtime, digest))
 
-            if model_changed:
-                conn.execute("DELETE FROM chunks")
+        embedded_rows: list[tuple[str, int, float, str, int, bytes]] = []
+        for start in range(0, len(flat_texts), _EMBED_BATCH_SIZE):
+            batch_texts = flat_texts[start : start + _EMBED_BATCH_SIZE]
+            batch_meta = flat_meta[start : start + _EMBED_BATCH_SIZE]
+            raw_vectors = embedder.embed(batch_texts)
+            if len(raw_vectors) != len(batch_texts):
+                raise EmbeddingUnavailableError(
+                    "provedor devolveu quantidade incorreta de embeddings"
+                )
+            for (rel, idx, mtime, digest), raw_vec in zip(
+                batch_meta, raw_vectors, strict=True
+            ):
+                norm_vec = _normalize_vector(raw_vec)
+                embedded_rows.append(
+                    (rel, idx, mtime, digest, len(norm_vec), norm_vec.tobytes())
+                )
 
-            conn.execute(
-                "INSERT INTO meta(key, value) VALUES('model', ?) "
-                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                (embedder.model,),
+        if model_changed:
+            conn.execute("DELETE FROM chunks")
+
+        conn.execute(
+            "INSERT INTO meta(key, value) VALUES('model', ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (embedder.model,),
+        )
+
+        removed = [name for name in existing if name not in seen]
+        if removed:
+            conn.executemany("DELETE FROM chunks WHERE note_name = ?", [(n,) for n in removed])
+
+        if mtime_updates:
+            conn.executemany(
+                "UPDATE chunks SET mtime = ? WHERE note_name = ?",
+                mtime_updates,
             )
 
-            removed = [name for name in existing if name not in seen]
-            if removed:
-                conn.executemany("DELETE FROM chunks WHERE note_name = ?", [(n,) for n in removed])
-
-            if mtime_updates:
-                conn.executemany(
-                    "UPDATE chunks SET mtime = ? WHERE note_name = ?",
-                    mtime_updates,
-                )
-
-            if to_embed:
-                conn.executemany(
-                    "DELETE FROM chunks WHERE note_name = ?",
-                    [(rel,) for rel, _m, _d, _c in to_embed],
-                )
-            if embedded_rows:
-                conn.executemany(
-                    "INSERT INTO chunks(note_name, chunk_idx, mtime, content_hash, dims, embedding)"
-                    " VALUES(?, ?, ?, ?, ?, ?)",
-                    embedded_rows,
-                )
+        if to_embed:
+            conn.executemany(
+                "DELETE FROM chunks WHERE note_name = ?",
+                [(rel,) for rel, _m, _d, _c in to_embed],
+            )
+        if embedded_rows:
+            conn.executemany(
+                "INSERT INTO chunks(note_name, chunk_idx, mtime, content_hash, dims, embedding)"
+                " VALUES(?, ?, ?, ?, ?, ?)",
+                embedded_rows,
+            )
 
         return len(to_embed)
 
@@ -412,14 +447,14 @@ class SemanticIndex:
         query_vec = _normalize_vector(raw_query_vecs[0])
         q_dims = len(query_vec)
 
-        if sync_first:
-            self.sync(embedder)
-
-        if not self.db_path.is_file():
+        if not sync_first and not self.db_path.is_file():
             return []
 
         best_by_note: dict[str, float] = {}
-        with self._connect() as conn:
+        with contextlib.closing(self._connect()) as conn:
+            if sync_first:
+                with conn:
+                    self._sync_with_conn(conn, embedder)
             cursor = conn.execute(
                 "SELECT note_name, embedding FROM chunks WHERE dims = ?",
                 (q_dims,),

@@ -32,7 +32,7 @@ _PII_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
     (
         "phone",
         re.compile(
-            r"(?:\+\d{1,3}[\s-]?)?\(?\d{2}\)?[\s-]?\d{4,5}[\s-]?\d{4}\b"
+            r"(?<!\w)(?:\+\d{1,3}[\s-]?)?\(?\d{2}\)?[\s-]?\d{4,5}[\s-]?\d{4}\b"
         ),
         "[PHONE_REDACTED]",
     ),
