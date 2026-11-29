@@ -6,13 +6,39 @@ Marcar conforme execução no hardware real. Alinhado a [PHASE-P.md](PHASE-P.md)
 
 ## Verificação parcial (repo / CI / cloud agent)
 
-Antes do Hub, rode o runner local — ele só marca o que é verificável em arquivos/docs/`make doctor`; o resto fica `SKIP`/`PENDING`:
+Antes do Hub, rode o runner local — ele valida automaticamente tudo o que é verificável no repositório/VM (units systemd, backup + restauração real em pasta temporária, alerta visível do Ollama, validação loopback-only `hub --check-ports`, D12 e `make doctor`); itens de hardware físico ficam explicitamente como `SKIP`:
 
 ```bash
 bash scripts/phase-p-check.sh
 ```
 
-Saída típica: `PASS` (unit `After=ollama`, backup script, `.stignore` com `.yby/`, 8 decisões fechadas, doctor) + muitos `SKIP` de hardware. **FAIL** = regressão no repo; corrija antes de ir ao Hub.
+Saída típica: `PASS` nos checks automatizados do repo + `SKIP` nos itens que exigem o PC Hub físico. **FAIL** = regressão no repo; corrija antes de ir ao Hub.
+
+## Status dos 8 critérios de aceite (PHASE-P.md)
+
+Resumo transparente separando o que já está **validado automaticamente no repositório/VM** do que depende de **execução física no PC Hub**:
+
+| # | Critério (`docs/PHASE-P.md`) | Repo / VM (automação) | PC Hub físico (hardware) |
+|---|------------------------------|-----------------------|--------------------------|
+| 1 | `yby-hub.service` ativo (`systemctl --user`) | **VALIDADO** — unit sincronizada (`scripts/` e `deploy/systemd/`) + instalador testado em `tests/test_phase_p.py` | Pendente de `systemctl --user status yby-hub` no Hub |
+| 2 | Início automático após reboot (`enable-linger`) | **VALIDADO** — `WantedBy=default.target`, `After=network-online.target ollama.service` e dica `enable-linger` verificados | Pendente de reboot físico no PC Hub |
+| 3 | Reinício automático + alerta visível em falha | **VALIDADO** — `Restart=on-failure`, `RestartSec=10` + alerta visível `[ALERTA YBY HUB]` em `stderr` e recuperação `[OK YBY HUB]` (`tests/test_platform_hub.py`) | Pendente de simulação real de queda do processo/Ollama no Hub |
+| 4 | Vault sincronizado pelo Syncthing | **VALIDADO** — exemplos `examples/syncthing/` + `.stignore.example` ignorando `.yby/` | Pendente de sync real PC↔Hub |
+| 5 | Backup local restaurável (retenção 7) | **VALIDADO** — `scripts/backup-vault.sh` testado de ponta a ponta (backup, retenção 7, restauração real e proteção contra sobrescrita em `tests/test_phase_p.py` e `phase-p-check.sh`) | Pendente de habilitar `yby-vault-backup.timer` e restaurar no Hub |
+| 6 | Nenhuma porta além de loopback exposta | **VALIDADO** — `python yby.py hub --check-ports` (`validate_loopback_config` + parser `/proc/net/tcp`), `.env.example` e units testados em `tests/test_platform_hub.py` e `tests/test_phase_p.py` | Pendente de conferir `ss -tlnp` no Hub em produção |
+| 7 | Nenhuma chamada à nuvem sem D12 | **VALIDADO** — falha do Ollama nunca aciona nuvem (`tests/test_engine.py`, `tests/test_cloud_usage_log.py`) e alerta reforça política D12 | Pendente de confirmar `.env` do Hub sem chaves cloud |
+| 8 | Testes e Ruff passando (`make check`) | **VALIDADO** — `make doctor`, `make lint` e `make test` verdes | Reexecutar após `git pull` no Hub |
+
+### Roteiro rápido de validação pós-reboot no PC Hub
+
+Após instalar com `bash scripts/install-hub-service.sh --enable` e `loginctl enable-linger "$USER"`, execute `sudo reboot` e, ao voltar, rode:
+
+```bash
+systemctl --user status yby-hub.service --no-pager
+python yby.py hub --once
+python yby.py hub --check-ports
+ss -tlnp | grep -E '11434|python|yby' || true
+```
 
 ## Como rodar no Hub (guia rápido)
 

@@ -64,16 +64,23 @@ fi
 
 VAULT="$(cd "${YBY_VAULT_PATH}" && pwd)"
 mkdir -p "${BACKUP_DIR}"
-STAMP="$(date -u +%Y%m%d-%H%M%S)"
+STAMP="${YBY_BACKUP_STAMP:-$(date -u +%Y%m%d-%H%M%S)}"
 ARCHIVE="${BACKUP_DIR}/yby-vault-${STAMP}.tar.gz"
+if [[ -e "${ARCHIVE}" ]]; then
+  SEQ=1
+  while [[ -e "${BACKUP_DIR}/yby-vault-${STAMP}_$(printf '%02d' "${SEQ}").tar.gz" ]]; do
+    SEQ=$((SEQ + 1))
+  done
+  ARCHIVE="${BACKUP_DIR}/yby-vault-${STAMP}_$(printf '%02d' "${SEQ}").tar.gz"
+fi
 
 # Empacota o conteúdo (sem path absoluto no tar).
 tar -czf "${ARCHIVE}" -C "${VAULT}" .
 echo "Backup criado: ${ARCHIVE}"
 echo "Vault: ${VAULT}"
 
-# Retenção: apaga os mais antigos além de KEEP.
-mapfile -t OLD < <(ls -1t "${BACKUP_DIR}"/yby-vault-*.tar.gz 2>/dev/null || true)
+# Retenção: apaga os mais antigos além de KEEP (ordem lexicográfica reversa determinística).
+mapfile -t OLD < <(LC_ALL=C ls -1r "${BACKUP_DIR}"/yby-vault-*.tar.gz 2>/dev/null || true)
 if ((${#OLD[@]} > KEEP)); then
   for f in "${OLD[@]:KEEP}"; do
     rm -f -- "$f"
