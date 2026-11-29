@@ -99,6 +99,17 @@ Quando `YBY_VAULT_PATH` está configurada, o loop controlado `yby agent` registr
 - Argumentos (`VaultSearchArgs`): `query` (texto da consulta) e `k` (1 a 10, padrão 3).
 - Retorno estruturado: `{"ok": true, "mode": "semantic"|"keyword", "hits": [{"name": "...", "score": ...}]}` — incluindo `"fallback_reason"` quando degrada automaticamente para busca por palavra-chave se os embeddings locais falharem.
 
+### Tool `vault_note_write` no `agent` (Fase B — B1)
+
+Quando `YBY_VAULT_PATH` está configurada, `yby agent` também disponibiliza `vault_note_write` como primeira ação controlada com efeito colateral no vault:
+
+- Política (`config/agent-policy.yaml`): `autonomy: manual`, `risk: write` — exige aprovação humana explícita `[s/n]` a cada chamada (padrão `n`; EOF/não interativo recusa com segurança) e tem limite de 1 ação com efeito por rodada (`max_write_actions=1`).
+- Preview em `stderr`: exibe tool, política, motivo opcional do plano, argumentos validados (`title`, `body`) e aviso explícito D10 se detectar dados sensíveis, sem contaminar `stdout` quando `--json` está ativo.
+- Códigos de saída e efeitos:
+  - `0` (`completed`): ação aprovada e executada exatamente uma vez; a nota gravada pode ser recuperada em nova sessão via `yby recall` ou `yby recall --semantic`. Auto-memória em `auto/` continua sujeita a `--no-memory`, `YBY_AUTO_MEMORY` e D10.
+  - `2` (`aborted`): ação recusada (`n` ou EOF); zero efeitos no vault e nenhuma gravação em `auto/`.
+  - `1` (`error`): falha após aprovação (I/O, timeout ou `VaultError`, como caminho `.yby/`); retorna erro legível sem traceback, sem arquivo `.tmp` órfão e sem gravação em `auto/`.
+
 ### Robustez do vault e memória local
 
 - Acesso direto à pasta interna `.yby/` é bloqueado por `Vault.write_note()` e `Vault.read_note()`.
