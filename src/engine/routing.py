@@ -26,14 +26,15 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-# Blocos de código (``` / ~~~), código inline (`...`) e strings entre aspas
-# onde `?` é sintaxe/literal e não pergunta em linguagem natural.
+# Blocos de código (``` / ~~~), código inline (`...`), URLs HTTP(S) e strings
+# entre aspas onde `?` é sintaxe/literal/query-string e não pergunta natural.
 _IGNORED_QUESTION_SPANS_RE = re.compile(
     r"```[\s\S]*?```"
     r"|~~~[\s\S]*?~~~"
     r"|\"\"\"[\s\S]*?\"\"\""
     r"|'''[\s\S]*?'''"
     r"|`[^`\n]*`"
+    r"|https?://[^\s<>\"'`]+"
     r"|\"(?:\\.|[^\"\\\n])*\""
     r"|(?<!\w)'(?:\\.|[^'\\\n])*'(?!\w)"
 )

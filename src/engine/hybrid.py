@@ -200,7 +200,22 @@ class HybridEngine:
     ) -> EngineReply:
         why = "; ".join(decision.reasons)
         self._budget_warn = None
-        cached = self._lookup_cloud(prompt)
+        if self.budget.cloud_mode == "local_only":
+            blocked = self._cloud_gate_reply(prompt, decision, purpose="route_cloud")
+            reason = (
+                blocked.notice
+                if blocked is not None and blocked.notice
+                else "YBY_CLOUD_MODE=local_only: nuvem desabilitada"
+            )
+            return self._local_after_cloud_block(
+                prompt,
+                decision,
+                reason,
+                explicit_local_fallback=explicit_local_fallback,
+            )
+
+        outbound, _stats = self._prepare_cloud_prompt(prompt)
+        cached = self._lookup_cloud(prompt, prepared_outbound=outbound)
         if cached is not None:
             return EngineReply(
                 cached,
@@ -228,7 +243,11 @@ class HybridEngine:
             )
 
         try:
-            result = self._cloud_call(prompt, purpose="route_cloud")
+            result = self._cloud_call(
+                prompt,
+                purpose="route_cloud",
+                prepared_outbound=outbound,
+            )
         except ProviderError as cloud_error:
             return self._local_after_cloud_failure(
                 prompt,
@@ -521,8 +540,16 @@ class HybridEngine:
             cache_extra=LOCAL_CACHE_TAG,
         )
 
-    def _lookup_cloud(self, prompt: str) -> str | None:
-        outbound, _stats = self._prepare_cloud_prompt(prompt)
+    def _lookup_cloud(
+        self,
+        prompt: str,
+        *,
+        prepared_outbound: str | None = None,
+    ) -> str | None:
+        if prepared_outbound is None:
+            outbound, _stats = self._prepare_cloud_prompt(prompt)
+        else:
+            outbound = prepared_outbound
         cached = self._lookup(
             outbound,
             model=self.config.cloud_model,
@@ -587,8 +614,17 @@ class HybridEngine:
             return None
         return " ".join(parts)
 
-    def _cloud_call(self, prompt: str, *, purpose: str) -> CloudResult:
-        outbound, _stats = self._prepare_cloud_prompt(prompt)
+    def _cloud_call(
+        self,
+        prompt: str,
+        *,
+        purpose: str,
+        prepared_outbound: str | None = None,
+    ) -> CloudResult:
+        if prepared_outbound is None:
+            outbound, _stats = self._prepare_cloud_prompt(prompt)
+        else:
+            outbound = prepared_outbound
         cache_model = self.config.cloud_model
         key = self.cache.make_key(
             outbound,
@@ -596,7 +632,7 @@ class HybridEngine:
             system=SYSTEM_PROMPT,
             cache_extra=self._cloud_cache_tag(),
         )
-        cached = self.cache.get(key)
+        cached = None if prepared_outbound is not None else self.cache.get(key)
         input_est = CloudUsageLog.estimate_tokens(outbound)
         provider_label = "openrouter"
 
