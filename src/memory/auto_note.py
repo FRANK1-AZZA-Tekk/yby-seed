@@ -1,7 +1,8 @@
-"""Memória automática local para o comando `ask` (vault Obsidian + D10)."""
+"""Memória automática local para o comando `ask` (heurística + LLM local + D10)."""
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
@@ -13,13 +14,55 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Literal
 
+import requests
+
+from src.engine.config import DEFAULT_LOCAL_MODEL, DEFAULT_OLLAMA_BASE_URL
+from src.engine.providers import ProviderError, _ollama_text, build_ollama_generate_payload
 from src.memory.vault import Vault, VaultError, vault_from_env
 from src.safety.policy import _SENSITIVE_FLOOR, Decision
 from src.security.cloud_sanitizer import sanitize_for_cloud
 
-MemoryCategory = Literal["lembrete", "decisao", "preferencia", "fato"]
+MemoryCategory = Literal["lembrete", "decisao", "preferencia", "fato", "action", "summary"]
+LLMClassificationKind = Literal["fato", "action", "summary", "nada"]
 
 VOICE_SAVED_CONFIRMATION = "Nota gravada na memória."
+LLM_CLASSIFIER_TIMEOUT_SECONDS = 5.0
+_LLM_CLASSIFIER_NUM_PREDICT = 160
+_LLM_INPUT_MAX_CHARS = 600
+_VALID_LLM_TYPES = frozenset({"fato", "action", "summary", "nada"})
+
+LLM_CLASSIFIER_SYSTEM_PROMPT = (
+    "Você classifica conversas do YBY SEED para memória pessoal de longo prazo. "
+    "Responda APENAS com um objeto JSON válido no formato "
+    '{"tipo": "fato|action|summary|nada", "resumo": "..."}. '
+    "Use 'fato' para informação durável sobre o usuário/ambiente, 'action' para "
+    "compromisso ou tarefa futura, 'summary' para resumo útil de decisão/contexto, "
+    "e 'nada' para conversa casual, saudação ou dúvida genérica. "
+    "Quando 'tipo' for diferente de 'nada', escreva 'resumo' em 1-2 frases curtas em português."
+)
+
+LLM_CLASSIFIER_FEW_SHOT_PROMPT = (
+    "Exemplos rotulados:\n"
+    '1) Pedido: "Atualmente uso Arch Linux no notebook e Debian no PC de casa."\n'
+    '   Resposta: "Boa combinação para desenvolvimento e servidor local."\n'
+    '   JSON: {"tipo": "fato", "resumo": "O usuário utiliza Arch Linux no notebook '
+    'e Debian no PC de casa."}\n\n'
+    '2) Pedido: "Preciso enviar o relatório financeiro para o cliente na terça antes das 18h."\n'
+    '   Resposta: "Organize os números ainda na segunda para revisar com calma."\n'
+    '   JSON: {"tipo": "action", "resumo": "Enviar o relatório financeiro para o cliente '
+    'na terça-feira antes das 18h."}\n\n'
+    '3) Pedido: "Mantivemos o Whisper em CPU para liberar a GTX 1650 para o modelo local."\n'
+    '   Resposta: "Assim os 4 GB de VRAM ficam dedicados ao qwen2.5-coder:3b."\n'
+    '   JSON: {"tipo": "summary", "resumo": "Pipeline de voz com Whisper em CPU para '
+    'reservar a VRAM da GTX 1650 ao modelo local."}\n\n'
+    '4) Pedido: "Que horas são agora?"\n'
+    '   Resposta: "Não tenho acesso ao relógio do sistema."\n'
+    '   JSON: {"tipo": "nada", "resumo": ""}\n\n'
+    '5) Pedido: "Qual a diferença entre lista e tupla em Python?"\n'
+    '   Resposta: "Listas são mutáveis e tuplas são imutáveis."\n'
+    '   JSON: {"tipo": "nada", "resumo": ""}\n\n'
+    "Classifique a conversa abaixo e devolva somente o JSON:\n"
+)
 
 _DISABLED_VALUES = frozenset({"0", "false", "no", "off", "nao", "não"})
 _MAX_SUMMARY_CHARS = 280
@@ -75,12 +118,29 @@ _EPHEMERAL_PROMPT_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bwhat\s+(?:time|day)\s+is\s+it\b", re.IGNORECASE),
 )
 
+_SIMPLE_LOOKUP_PREFIX = re.compile(
+    r"^(?:"
+    r"explic[ae]|o\s+que\s+[ée]|como\s+(?:funciona|fazer|usar)|"
+    r"qual\s+(?:[ée]\s+)?(?:a\s+diferen[çc]a|o\s+significado)|"
+    r"quanto\s+[ée]|defin[ae]|resuma\s+o\s+que\s+[ée]|traduza"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_PERSONAL_OR_CONTEXT_HINT = re.compile(
+    r"\b(?:"
+    r"eu|meu|minha|meus|minhas|nosso|nossa|"
+    r"vamos|preciso|tenho|amanh[ãa]|semana|reuni[ãa]o|entrega|prazo|projeto|equipe|cliente|servidor|hub"
+    r")\b",
+    re.IGNORECASE,
+)
+
 _CATEGORY_PATTERNS: tuple[tuple[MemoryCategory, re.Pattern[str]], ...] = (
     (
         "lembrete",
         re.compile(
             r"\b(?:"
-            r"lembre[\s-]?me|me\s+lembr[ae]|lembra\s+de|"
+            r"lembre[\s-]?me|me\s+lembr[ae]|lembr[ae]\s+(?:de|que)|"
             r"n[ãa]o\s+esquec\w*|"
             r"anot[ae]\s+(?:que|a[íi]|isso)|"
             r"guard[ae]\s+(?:que|isso|na\s+mem[óo]ria)|"
@@ -173,6 +233,11 @@ _ACK_PREFIX = re.compile(
 
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
 _TOKEN_SPLIT = re.compile(r"[^\s,;()\"'`]+")
+_CODE_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
+
+
+class AutoNoteClassifierError(RuntimeError):
+    """Falha no classificador LLM local (rede, timeout ou JSON inválido)."""
 
 
 @dataclass(frozen=True)
@@ -181,6 +246,14 @@ class MemoryCandidate:
 
     category: MemoryCategory
     reason: str
+
+
+@dataclass(frozen=True)
+class LLMClassification:
+    """Resultado validado do classificador LLM local."""
+
+    tipo: LLMClassificationKind
+    resumo: str
 
 
 @dataclass(frozen=True)
@@ -207,7 +280,7 @@ def auto_memory_enabled(environ: Mapping[str, str] | None = None) -> bool:
 
 
 def detect_memorizable(prompt: str, reply_text: str) -> MemoryCandidate | None:
-    """Heurística local e determinística para decidir se vale memorizar."""
+    """Heurística local rápida e determinística para decidir se vale memorizar."""
 
     cleaned_prompt = _collapse_whitespace(prompt)
     cleaned_reply = _collapse_whitespace(reply_text)
@@ -223,6 +296,125 @@ def detect_memorizable(prompt: str, reply_text: str) -> MemoryCandidate | None:
         if pattern.search(cleaned_reply):
             return MemoryCandidate(category=category, reason=f"sinal de {category} na resposta")
     return None
+
+
+def parse_llm_classification(raw_text: str) -> LLMClassification:
+    """Valida manualmente o JSON estruturado devolvido pelo LLM local."""
+
+    cleaned = _CODE_FENCE.sub("", raw_text.strip()).strip()
+    if not cleaned:
+        raise AutoNoteClassifierError("classificador local devolveu resposta vazia")
+    try:
+        payload = json.loads(cleaned)
+    except json.JSONDecodeError as exc:
+        raise AutoNoteClassifierError(f"JSON inválido do classificador local: {exc.msg}") from exc
+    if not isinstance(payload, dict):
+        raise AutoNoteClassifierError("classificador local não devolveu um objeto JSON")
+
+    raw_tipo = payload.get("tipo")
+    if not isinstance(raw_tipo, str):
+        raise AutoNoteClassifierError("campo 'tipo' ausente ou inválido no JSON")
+    tipo = raw_tipo.strip().casefold()
+    if tipo not in _VALID_LLM_TYPES:
+        raise AutoNoteClassifierError(f"valor inválido para 'tipo': {raw_tipo!r}")
+
+    raw_resumo = payload.get("resumo", "")
+    if not isinstance(raw_resumo, str):
+        raise AutoNoteClassifierError("campo 'resumo' deve ser string")
+    resumo = _normalize_summary_text(raw_resumo)
+
+    if tipo == "nada":
+        return LLMClassification(tipo="nada", resumo="")
+    if not resumo:
+        raise AutoNoteClassifierError(f"campo 'resumo' vazio para tipo '{tipo}'")
+    return LLMClassification(tipo=tipo, resumo=resumo)  # type: ignore[arg-type]
+
+
+def classify_with_local_llm(
+    prompt: str,
+    reply_text: str,
+    *,
+    environ: Mapping[str, str] | None = None,
+    base_url: str | None = None,
+    model: str | None = None,
+    timeout: float = LLM_CLASSIFIER_TIMEOUT_SECONDS,
+    complete_fn: Callable[[str, str, str], str] | None = None,
+) -> LLMClassification:
+    """Classifica casos ambíguos no Ollama local (qwen2.5-coder:3b, sem nuvem)."""
+
+    env_source = environ if environ is not None else os.environ
+    effective_base = (
+        base_url
+        or env_source.get("YBY_OLLAMA_BASE_URL", "").strip()
+        or DEFAULT_OLLAMA_BASE_URL
+    )
+    effective_model = (
+        model
+        or env_source.get("YBY_LOCAL_MODEL", "").strip()
+        or DEFAULT_LOCAL_MODEL
+    )
+    user_prompt = (
+        f"{LLM_CLASSIFIER_FEW_SHOT_PROMPT}"
+        f'Pedido: "{_truncate_for_classifier(prompt)}"\n'
+        f'Resposta: "{_truncate_for_classifier(reply_text)}"\n'
+        "JSON:"
+    )
+
+    if complete_fn is not None:
+        raw = complete_fn(user_prompt, effective_model, LLM_CLASSIFIER_SYSTEM_PROMPT)
+    else:
+        raw = _complete_local_ollama(
+            user_prompt,
+            base_url=effective_base,
+            model=effective_model,
+            system=LLM_CLASSIFIER_SYSTEM_PROMPT,
+            timeout=timeout,
+        )
+    return parse_llm_classification(raw)
+
+
+def _complete_local_ollama(
+    prompt: str,
+    *,
+    base_url: str,
+    model: str,
+    system: str,
+    timeout: float,
+) -> str:
+    """Chamada única ao Ollama local respeitando teto de latência (sem retry longo)."""
+
+    url = f"{base_url.rstrip('/')}/api/generate"
+    payload = build_ollama_generate_payload(
+        prompt,
+        model=model,
+        system=system,
+        ollama_format="json",
+    )
+    options = dict(payload.get("options", {}))
+    options["num_predict"] = _LLM_CLASSIFIER_NUM_PREDICT
+    options["temperature"] = 0
+    payload["options"] = options
+
+    connect_timeout = min(2.0, timeout)
+    try:
+        response = requests.post(url, json=payload, timeout=(connect_timeout, timeout))
+    except requests.RequestException as exc:
+        raise AutoNoteClassifierError(f"Ollama indisponível em {url}: {exc}") from exc
+
+    if response.status_code >= 400:
+        raise AutoNoteClassifierError(f"Ollama respondeu HTTP {response.status_code} em {url}")
+
+    try:
+        body = response.json()
+    except ValueError as exc:
+        raise AutoNoteClassifierError("Ollama devolveu corpo que não é JSON") from exc
+    if not isinstance(body, dict):
+        raise AutoNoteClassifierError("Ollama devolveu JSON que não é um objeto")
+
+    try:
+        return _ollama_text(body, model)
+    except ProviderError as exc:
+        raise AutoNoteClassifierError(str(exc)) from exc
 
 
 def classify_sensitivity(text: str) -> Decision:
@@ -302,19 +494,20 @@ def maybe_save_auto_note(
     environ: Mapping[str, str] | None = None,
     confirm_fn: Callable[[str], bool] | None = None,
     has_tty_fn: Callable[[], bool] | None = None,
+    llm_classifier: Callable[[str, str], LLMClassification] | None = None,
+    error_fn: Callable[[str], None] | None = None,
     now: datetime | None = None,
 ) -> AutoNoteResult:
-    """Avalia e grava nota automática no vault após a entrega da resposta."""
+    """Avalia (heurística rápida + LLM local em ambíguos) e grava nota no vault."""
 
     if not enabled or not auto_memory_enabled(environ):
         return AutoNoteResult(saved=False)
 
-    candidate = detect_memorizable(prompt, reply_text)
-    if candidate is None:
+    cleaned_prompt = _collapse_whitespace(prompt)
+    cleaned_reply = _collapse_whitespace(reply_text)
+    if not cleaned_prompt or not cleaned_reply:
         return AutoNoteResult(saved=False)
-
-    summary = summarize_for_note(prompt, reply_text, candidate.category)
-    if not summary:
+    if _is_casual_prompt(cleaned_prompt):
         return AutoNoteResult(saved=False)
 
     target_vault = vault
@@ -328,9 +521,44 @@ def maybe_save_auto_note(
         except VaultError as exc:
             return AutoNoteResult(saved=False, notice=f"memória automática indisponível: {exc}")
 
+    candidate = detect_memorizable(prompt, reply_text)
+    category: MemoryCategory
+    summary: str
+
+    if candidate is not None:
+        category = candidate.category
+        summary = summarize_for_note(prompt, reply_text, category)
+    else:
+        if _is_simple_lookup_or_trivial(cleaned_prompt, cleaned_reply):
+            return AutoNoteResult(saved=False)
+        log_err = error_fn if error_fn is not None else (lambda msg: print(msg, file=sys.stderr))
+        try:
+            classification = (
+                llm_classifier(prompt, reply_text)
+                if llm_classifier is not None
+                else classify_with_local_llm(prompt, reply_text, environ=environ)
+            )
+        except (
+            AutoNoteClassifierError,
+            ProviderError,
+            requests.RequestException,
+            TimeoutError,
+            OSError,
+        ) as exc:
+            log_err(f"memória automática: falha no classificador local ({exc}); usando heurística.")
+            return AutoNoteResult(saved=False)
+
+        if classification.tipo == "nada":
+            return AutoNoteResult(saved=False)
+        category = classification.tipo
+        summary = classification.resumo
+
+    if not summary:
+        return AutoNoteResult(saved=False)
+
     decision = classify_sensitivity(f"{prompt}\n{reply_text}\n{summary}")
     if decision.action == "refuse":
-        return AutoNoteResult(saved=False, category=candidate.category, decision=decision)
+        return AutoNoteResult(saved=False, category=category, decision=decision)
 
     if decision.action == "ask":
         tty_check = (
@@ -341,7 +569,7 @@ def maybe_save_auto_note(
         if not tty_check():
             return AutoNoteResult(
                 saved=False,
-                category=candidate.category,
+                category=category,
                 decision=decision,
                 notice=(
                     f"nota não gravada: {decision.reason} "
@@ -353,21 +581,21 @@ def maybe_save_auto_note(
         ):
             return AutoNoteResult(
                 saved=False,
-                category=candidate.category,
+                category=category,
                 decision=decision,
                 notice="nota não gravada (conteúdo sensível não confirmado).",
             )
 
     stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
-    note_name = _unique_note_name(target_vault, candidate.category, summary, stamp)
-    body = format_note_markdown(summary, category=candidate.category, now=stamp)
+    note_name = _unique_note_name(target_vault, category, summary, stamp)
+    body = format_note_markdown(summary, category=category, now=stamp)
 
     try:
         saved_path = target_vault.write_note(note_name, body)
     except (VaultError, OSError) as exc:
         return AutoNoteResult(
             saved=False,
-            category=candidate.category,
+            category=category,
             decision=decision,
             notice=f"falha ao gravar nota automática: {exc}",
         )
@@ -378,7 +606,7 @@ def maybe_save_auto_note(
         path=saved_path,
         relative_path=rel_path,
         summary=summary,
-        category=candidate.category,
+        category=category,
         decision=decision,
         notice=f"nota gravada: {rel_path}",
     )
@@ -389,6 +617,26 @@ def _is_casual_prompt(cleaned_prompt: str) -> bool:
     if normalized in _CASUAL_EXACT:
         return True
     return any(pattern.search(cleaned_prompt) for pattern in _EPHEMERAL_PROMPT_PATTERNS)
+
+
+def _is_simple_lookup_or_trivial(cleaned_prompt: str, cleaned_reply: str) -> bool:
+    """Rejeição rápida de consultas genéricas simples sem acionar LLM."""
+
+    has_personal_hint = bool(_PERSONAL_OR_CONTEXT_HINT.search(cleaned_prompt))
+    if (
+        _SIMPLE_LOOKUP_PREFIX.search(cleaned_prompt)
+        and not has_personal_hint
+        and len(cleaned_prompt) < 120
+        and len(cleaned_reply) < 220
+    ):
+        return True
+    if (
+        len(cleaned_prompt.split()) <= 3
+        and len(cleaned_reply.split()) <= 8
+        and not has_personal_hint
+    ):
+        return True
+    return False
 
 
 def _has_sensitive_file_reference(text: str) -> bool:
@@ -421,6 +669,25 @@ def _has_sensitive_file_reference(text: str) -> bool:
 
 def _collapse_whitespace(text: str) -> str:
     return " ".join(text.split())
+
+
+def _truncate_for_classifier(text: str) -> str:
+    cleaned = _collapse_whitespace(text)
+    if len(cleaned) <= _LLM_INPUT_MAX_CHARS:
+        return cleaned
+    return cleaned[: _LLM_INPUT_MAX_CHARS - 1].rstrip() + "…"
+
+
+def _normalize_summary_text(text: str) -> str:
+    cleaned = _collapse_whitespace(text)
+    cleaned = re.sub(r"^(?:[#>*`-]+\s*)+", "", cleaned).strip()
+    if not cleaned:
+        return ""
+    sentences = _SENTENCE_SPLIT.split(cleaned, maxsplit=2)[:2]
+    joined = " ".join(part.strip() for part in sentences if part.strip())
+    if len(joined) > _MAX_SUMMARY_CHARS:
+        joined = joined[: _MAX_SUMMARY_CHARS - 1].rstrip(" ,;:-") + "…"
+    return joined
 
 
 def _first_sentence(text: str, *, max_chars: int) -> str:

@@ -38,8 +38,8 @@ from src.agent_loop.planner import OllamaJsonPlanner, ScriptedPlanner
 from src.agent_loop.tools import vault_registry_or_skip
 from src.engine.config import EngineConfig, EngineConfigError
 from src.engine.hybrid import HybridEngine, engine_from_env, route_decision_from_config
-from src.engine.routing import route_display_reasons
 from src.engine.providers import OllamaProvider
+from src.engine.routing import route_display_reasons
 from src.evo.cli import evo_cli
 from src.memory.auto_note import VOICE_SAVED_CONFIRMATION, maybe_save_auto_note
 from src.memory.vault import VaultError, vault_from_env
@@ -518,6 +518,7 @@ def _run_auto_memory(
         enabled=not no_memory,
         confirm_fn=_confirm_cloud,
         has_tty_fn=_has_tty,
+        error_fn=lambda msg: click.echo(msg, err=True),
     )
     if result.notice:
         click.echo(result.notice, err=True)

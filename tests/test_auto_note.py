@@ -5,16 +5,23 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import requests
 from click.testing import CliRunner
 
 from src.engine.hybrid import EngineReply
+from src.engine.providers import ProviderError
 from src.main import cli
 from src.memory.auto_note import (
+    LLM_CLASSIFIER_TIMEOUT_SECONDS,
     VOICE_SAVED_CONFIRMATION,
+    AutoNoteClassifierError,
+    LLMClassification,
     auto_memory_enabled,
     classify_sensitivity,
+    classify_with_local_llm,
     detect_memorizable,
     maybe_save_auto_note,
+    parse_llm_classification,
     summarize_for_note,
 )
 from src.memory.vault import Vault
@@ -370,3 +377,293 @@ def test_detect_memorizable_categorias_e_resumo_curto(tmp_path: Path) -> None:
     assert first.saved is True
     assert second.saved is True
     assert first.relative_path != second.relative_path
+
+
+@pytest.mark.parametrize(
+    ("prompt", "expected_category"),
+    [
+        ("Lembre que a reunião com o cliente é quinta-feira às 10h.", "lembrete"),
+        ("Prefiro usar terminal escuro no Linux.", "preferencia"),
+        ("Decidi manter o banco de dados em SQLite local.", "decisao"),
+        ("Anote que o backup automático roda todo domingo às 22h.", "lembrete"),
+    ],
+)
+def test_caminho_rapido_palavras_chave_nao_chama_llm(
+    tmp_path: Path,
+    prompt: str,
+    expected_category: str,
+) -> None:
+    vault = Vault(tmp_path)
+    llm_called = False
+
+    def _forbidden_llm(_p: str, _r: str) -> LLMClassification:
+        nonlocal llm_called
+        llm_called = True
+        raise AssertionError("LLM local não deve ser acionado no caminho rápido")
+
+    result = maybe_save_auto_note(
+        prompt,
+        "Perfeito, informação registrada na conversa.",
+        vault=vault,
+        llm_classifier=_forbidden_llm,
+    )
+
+    assert llm_called is False
+    assert result.saved is True
+    assert result.category == expected_category
+    assert len(vault.list_notes()) == 1
+
+
+@pytest.mark.parametrize(
+    ("prompt", "reply_text"),
+    [
+        ("que horas são?", "Agora são 14h30 no relógio local."),
+        ("oi", "Olá! Como posso ajudar hoje?"),
+        ("explica uma lista", "Uma lista guarda itens em ordem."),
+        ("o que é Python?", "Python é uma linguagem de programação interpretada."),
+    ],
+)
+def test_prompts_casuais_ou_simples_nao_chamam_llm(
+    tmp_path: Path,
+    prompt: str,
+    reply_text: str,
+) -> None:
+    vault = Vault(tmp_path)
+    llm_called = False
+
+    def _forbidden_llm(_p: str, _r: str) -> LLMClassification:
+        nonlocal llm_called
+        llm_called = True
+        raise AssertionError("LLM local não deve ser acionado em prompt casual/simples")
+
+    result = maybe_save_auto_note(
+        prompt,
+        reply_text,
+        vault=vault,
+        llm_classifier=_forbidden_llm,
+    )
+
+    assert llm_called is False
+    assert result.saved is False
+    assert vault.list_notes() == []
+
+
+@pytest.mark.parametrize(
+    ("prompt", "reply_text", "llm_json", "expected_saved", "expected_category"),
+    [
+        (
+            "Na quarta-feira farei a entrega do protótipo do sensor para a diretoria.",
+            "Boa sorte na apresentação! Revise o checklist de bancada antes de sair.",
+            '{"tipo": "action", "resumo": "Entregar protótipo do sensor à diretoria na quarta."}',
+            True,
+            "action",
+        ),
+        (
+            "O servidor do escritório roda Debian 12 com 32 GB de RAM e dois SSDs NVMe.",
+            "Ótima configuração para rodar serviços locais com folga de memória.",
+            '{"tipo": "fato", "resumo": "Servidor do escritório roda Debian 12 com 32 GB de RAM."}',
+            True,
+            "fato",
+        ),
+        (
+            "Alinhamos os marcos da fase dois com entregas quinzenais e revisão às sextas.",
+            "Cadência clara ajuda o time a manter previsibilidade sem sobrecarga.",
+            '{"tipo": "summary", "resumo": "Fase dois com entregas quinzenais e revisão sexta."}',
+            True,
+            "summary",
+        ),
+        (
+            "Estava pensando em testar uma receita de pão de fermentação natural no domingo.",
+            "Fermentação longa realça o sabor e melhora a textura da casca.",
+            '{"tipo": "nada", "resumo": ""}',
+            False,
+            None,
+        ),
+    ],
+)
+def test_conteudo_ambiguo_aciona_llm_local_e_salva_nota(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    prompt: str,
+    reply_text: str,
+    llm_json: str,
+    expected_saved: bool,
+    expected_category: str | None,
+) -> None:
+    captured_request: dict[str, object] = {}
+
+    class _FakeResponse:
+        status_code = 200
+        text = ""
+
+        def json(self) -> dict[str, object]:
+            return {"response": llm_json}
+
+    def _fake_post(url: str, *, json: dict[str, object], timeout: object) -> _FakeResponse:
+        captured_request["url"] = url
+        captured_request["json"] = json
+        captured_request["timeout"] = timeout
+        return _FakeResponse()
+
+    monkeypatch.setattr("src.memory.auto_note.requests.post", _fake_post)
+
+    vault = Vault(tmp_path)
+    errors: list[str] = []
+    result = maybe_save_auto_note(
+        prompt,
+        reply_text,
+        vault=vault,
+        environ={
+            "YBY_AUTO_MEMORY": "1",
+            "YBY_OLLAMA_BASE_URL": "http://127.0.0.1:11434",
+            "YBY_LOCAL_MODEL": "qwen2.5-coder:3b",
+        },
+        error_fn=errors.append,
+    )
+
+    assert errors == []
+    assert captured_request["url"] == "http://127.0.0.1:11434/api/generate"
+    assert captured_request["timeout"] == (2.0, LLM_CLASSIFIER_TIMEOUT_SECONDS)
+    payload = captured_request["json"]
+    assert isinstance(payload, dict)
+    assert payload["model"] == "qwen2.5-coder:3b"
+    assert payload["format"] == "json"
+    assert payload["stream"] is False
+
+    assert result.saved is expected_saved
+    assert result.category == expected_category
+    notes = vault.list_notes()
+    if expected_saved:
+        assert len(notes) == 1
+        body = vault.read_note(notes[0])
+        assert f"category: {expected_category}" in body
+        assert result.summary is not None and result.summary in body
+    else:
+        assert notes == []
+
+
+@pytest.mark.parametrize(
+    "exc_to_raise",
+    [
+        requests.Timeout("read timed out after 5s"),
+        requests.ConnectionError("connection refused"),
+        ProviderError("ollama local indisponível"),
+    ],
+)
+def test_fallback_quando_llm_falha_ou_da_timeout(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    exc_to_raise: Exception,
+) -> None:
+    def _boom(*_a, **_k):
+        raise exc_to_raise
+
+    monkeypatch.setattr("src.memory.auto_note.requests.post", _boom)
+    monkeypatch.setenv("YBY_VAULT_PATH", str(tmp_path))
+    monkeypatch.setenv("YBY_AUTO_MEMORY", "1")
+
+    engine = _ScriptedEngine(
+        _local_reply("Boa organização! Dividir os módulos em etapas facilita a manutenção.")
+    )
+    monkeypatch.setattr("src.main.build_engine", lambda: engine)
+
+    result = CliRunner().invoke(
+        cli,
+        [
+            "ask",
+            "Na segunda-feira começaremos a revisar a arquitetura dos sensores do galpão.",
+        ],
+    )
+
+    assert result.exit_code == 0
+    assert "Boa organização!" in result.output
+    assert "nota gravada" not in result.output
+    assert "falha no classificador local" in result.output
+    assert Vault(tmp_path).list_notes() == []
+
+
+@pytest.mark.parametrize(
+    "raw_output",
+    [
+        "não é um json válido",
+        '{"tipo": "desconhecido", "resumo": "alguma coisa"}',
+        '{"tipo": "fato", "resumo": "   "}',
+        '["fato", "resumo"]',
+        '{"tipo": "action", "resumo": 123}',
+    ],
+)
+def test_fallback_quando_llm_retorna_json_invalido(
+    tmp_path: Path,
+    raw_output: str,
+) -> None:
+    with pytest.raises(AutoNoteClassifierError):
+        parse_llm_classification(raw_output)
+
+    vault = Vault(tmp_path)
+    errors: list[str] = []
+
+    def _bad_classifier(prompt: str, reply_text: str) -> LLMClassification:
+        return classify_with_local_llm(
+            prompt,
+            reply_text,
+            complete_fn=lambda _p, _s, _t: raw_output,
+        )
+
+    result = maybe_save_auto_note(
+        "Na sexta faremos a revisão do plano de manutenção das máquinas.",
+        "Combinado, revisar os sensores e logs primeiro ajuda bastante.",
+        vault=vault,
+        llm_classifier=_bad_classifier,
+        error_fn=errors.append,
+    )
+
+    assert result.saved is False
+    assert vault.list_notes() == []
+    assert len(errors) == 1
+    assert "falha no classificador local" in errors[0]
+
+
+def test_parse_llm_classification_aceita_cerca_markdown() -> None:
+    parsed = parse_llm_classification(
+        '```json\n{"tipo": "fato", "resumo": "Equipamento principal usa Debian 12."}\n```'
+    )
+    assert parsed == LLMClassification(tipo="fato", resumo="Equipamento principal usa Debian 12.")
+
+
+def test_d10_confirmacao_sensivel_apos_classificacao_llm(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("YBY_VAULT_PATH", str(tmp_path))
+    monkeypatch.setenv("YBY_AUTO_MEMORY", "1")
+    engine = _ScriptedEngine(
+        _local_reply("Canal de contato alinhado para incidentes do ambiente local.")
+    )
+    monkeypatch.setattr("src.main.build_engine", lambda: engine)
+    monkeypatch.setattr(
+        "src.memory.auto_note.classify_with_local_llm",
+        lambda *_a, **_k: LLMClassification(
+            tipo="fato",
+            resumo="Contato de suporte de incidentes: suporte@empresa.com.br.",
+        ),
+    )
+
+    prompt = "Na reunião ficou alinhado que o contato de incidentes será suporte@empresa.com.br."
+
+    monkeypatch.setattr("src.main._has_tty", lambda: False)
+    sem_tty = CliRunner().invoke(cli, ["ask", prompt])
+    assert sem_tty.exit_code == 0
+    assert "nota não gravada" in sem_tty.output
+    assert Vault(tmp_path).list_notes() == []
+
+    monkeypatch.setattr("src.main._has_tty", lambda: True)
+    recusado = CliRunner().invoke(cli, ["ask", prompt], input="n\n")
+    assert recusado.exit_code == 0
+    assert "nota não gravada" in recusado.output
+    assert Vault(tmp_path).list_notes() == []
+
+    confirmado = CliRunner().invoke(cli, ["ask", prompt], input="s\n")
+    assert confirmado.exit_code == 0
+    assert "nota gravada: auto/" in confirmado.output
+    assert len(Vault(tmp_path).list_notes()) == 1
+
