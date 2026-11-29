@@ -41,11 +41,13 @@ from src.engine.hybrid import HybridEngine, engine_from_env, route_decision_from
 from src.engine.routing import route_display_reasons
 from src.engine.providers import OllamaProvider
 from src.evo.cli import evo_cli
+from src.memory.auto_note import VOICE_SAVED_CONFIRMATION, maybe_save_auto_note
 from src.memory.vault import VaultError, vault_from_env
 from src.platform.hub import main as hub_main
 from src.safety.policy import confirm, decide, default_policy_path, load_policy
-from src.voice.config import voice_config_from_env
+from src.voice.config import VoiceConfig, voice_config_from_env
 from src.voice.session import VoiceError, listen_once
+from src.voice.tts import TtsError, speak
 from src.yby_machine.compiler import write_pwa
 from src.yby_machine.translator import prompt_to_spec_result
 
@@ -177,12 +179,17 @@ def route_cmd(heavy: bool, pedido: tuple[str, ...]) -> None:
     default=False,
     help="Grava até Enter, pergunta ao motor e fala a resposta (Piper).",
 )
+@click.option(
+    "--no-memory",
+    is_flag=True,
+    help="Desabilita a gravação automática de nota no vault nesta execução.",
+)
 @click.argument("pergunta", nargs=-1, required=False)
-def ask(heavy: bool, voice: bool, pergunta: tuple[str, ...]) -> None:
+def ask(heavy: bool, voice: bool, no_memory: bool, pergunta: tuple[str, ...]) -> None:
     """Responde um pedido em texto. Com --voice, usa microfone e TTS local."""
 
     if voice:
-        _voice_turn(heavy=heavy)
+        _voice_turn(heavy=heavy, no_memory=no_memory)
         return
 
     texto = " ".join(pergunta).strip()
@@ -205,6 +212,7 @@ def ask(heavy: bool, voice: bool, pergunta: tuple[str, ...]) -> None:
         motivo = "; ".join(resposta.reasons)
         click.echo(f"modelo: {resposta.provider} {resposta.model} ({motivo})", err=True)
         click.echo(resposta.text)
+        _run_auto_memory(texto, resposta.text, no_memory=no_memory)
     finally:
         engine.close()
 
@@ -215,10 +223,15 @@ def ask(heavy: bool, voice: bool, pergunta: tuple[str, ...]) -> None:
     is_flag=True,
     help="Força a nuvem, mesmo num pedido curto.",
 )
-def listen_cmd(heavy: bool) -> None:
+@click.option(
+    "--no-memory",
+    is_flag=True,
+    help="Desabilita a gravação automática de nota no vault nesta execução.",
+)
+def listen_cmd(heavy: bool, no_memory: bool) -> None:
     """Push-to-talk: grava até Enter, transcreve, pergunta e fala a resposta."""
 
-    _voice_turn(heavy=heavy)
+    _voice_turn(heavy=heavy, no_memory=no_memory)
 
 
 @cli.command("hub")
@@ -486,12 +499,44 @@ def _confirm_cloud(message: str) -> bool:
     return answer in {"s", "sim", "y", "yes"}
 
 
+def _has_tty() -> bool:
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def _run_auto_memory(
+    prompt: str,
+    reply_text: str,
+    *,
+    no_memory: bool,
+    voice_config: VoiceConfig | None = None,
+) -> None:
+    """Grava nota automática no vault após entregar a resposta do `ask`."""
+
+    result = maybe_save_auto_note(
+        prompt,
+        reply_text,
+        enabled=not no_memory,
+        confirm_fn=_confirm_cloud,
+        has_tty_fn=_has_tty,
+    )
+    if result.notice:
+        click.echo(result.notice, err=True)
+    if result.saved and voice_config is not None:
+        try:
+            wav_path = speak(VOICE_SAVED_CONFIRMATION, voice_config)
+        except TtsError as exc:
+            click.echo(f"TTS indisponível para confirmação de memória: {exc}", err=True)
+        else:
+            if wav_path is not None:
+                wav_path.unlink(missing_ok=True)
+
+
 def build_engine() -> HybridEngine:
     """Ponto de troca nos testes. Em execução normal, lê o ambiente."""
 
     return engine_from_env(
         confirm_fn=_confirm_cloud,
-        has_tty_fn=lambda: sys.stdin.isatty() and sys.stdout.isatty(),
+        has_tty_fn=_has_tty,
     )
 
 
@@ -501,15 +546,16 @@ def _wait_enter(_prompt: str = "") -> str:
     return click.get_text_stream("stdin").readline()
 
 
-def _voice_turn(*, heavy: bool) -> None:
+def _voice_turn(*, heavy: bool, no_memory: bool = False) -> None:
     """Fluxo de voz compartilhado por `ask --voice` e `listen`."""
 
     engine = build_engine()
     try:
+        voice_config = voice_config_from_env()
         try:
             turn = listen_once(
                 engine,
-                voice_config_from_env(),
+                voice_config,
                 explicit_heavy=heavy,
                 input_fn=_wait_enter,
                 output_fn=lambda msg: click.echo(msg, err=True),
@@ -531,6 +577,12 @@ def _voice_turn(*, heavy: bool) -> None:
         motivo = "; ".join(resposta.reasons)
         click.echo(f"modelo: {resposta.provider} {resposta.model} ({motivo})", err=True)
         click.echo(resposta.text)
+        _run_auto_memory(
+            turn.transcript,
+            resposta.text,
+            no_memory=no_memory,
+            voice_config=voice_config,
+        )
     finally:
         engine.close()
 

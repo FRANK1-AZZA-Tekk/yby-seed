@@ -14,7 +14,7 @@ YBY SEED é o exocórtex pessoal nesse servidor:
 
 - Conversa primeiro no Ollama, modelo `qwen2.5-coder:3b`.
 - Sobe para a nuvem só em pedido pesado ou explícito (`--heavy`, heurística em `src/engine/routing.py`). Destino primário: **OpenRouter** (modelo free). **Sem failover automático para Grok** se OpenRouter falhar (D12; evolução na issue #42). Cache local + limite de contexto antes da chamada.
-- A memória é um vault Obsidian em Markdown, com índice local. `python yby.py note` grava e `python yby.py recall` busca. O Syncthing sincroniza a pasta com o servidor de casa. O `ask` ainda não grava nota sozinho.
+- A memória é um vault Obsidian em Markdown, com índice local. `python yby.py note` grava e `python yby.py recall` busca. O Syncthing sincroniza a pasta com o servidor de casa. Com `YBY_VAULT_PATH` definida, `ask` grava notas curtas automaticamente para informações de longo prazo (preferências, decisões, lembretes, fatos), controlável por `--no-memory` e `YBY_AUTO_MEMORY=0/1` (ver [docs/MEMORY.md](docs/MEMORY.md)).
 - Comandos de terminal seguem a allowlist em `config/safety-allowlist.txt` (leitura, git, scripts em `scripts/` e `examples/`). O resto pede sim ou não. `python yby.py run "..."` passa pela porta e, se permitido, executa com timeout. `python yby.py gate "..."` decide (run/ask/refuse) e nunca executa o comando; se a decisão for `ask`, pede `s/n` e sai com 0 (sim) ou 1 (não); `refuse` sai com 1 sem perguntar.
 - Voz opcional: `python yby.py listen` (ou `ask --voice`) grava até Enter, transcreve com faster-whisper e fala a resposta com Piper. Deps em `requirements-voice.txt`.
 - O único modelo local é `qwen2.5-coder:3b`.
@@ -42,7 +42,7 @@ python yby.py ask "explica uma lista em Python"
 
 Equivalente sem Make: `python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt -r requirements-dev.txt`.
 
-`ask` responde em texto. Não executa shell e não grava memória. O modelo local padrão é `qwen2.5-coder:3b`. Pedidos longos, com várias perguntas, ou com frases como "pensa mais", vão para a nuvem (OpenRouter free). `--heavy` força esse caminho. As regras e os limites estão em `src/engine/routing.py` e nas variáveis `YBY_*` de `.env.example`.
+`ask` responde em texto e não executa shell. Com `YBY_VAULT_PATH` configurada, pode gravar notas curtas automaticamente no vault para conteúdo memorizável (`--no-memory` ou `YBY_AUTO_MEMORY=0` desabilitam). O modelo local padrão é `qwen2.5-coder:3b`. Pedidos longos, com várias perguntas, ou com frases como "pensa mais", vão para a nuvem (OpenRouter free). `--heavy` força esse caminho. As regras e os limites estão em `src/engine/routing.py` e nas variáveis `YBY_*` de `.env.example`.
 
 Voz (opcional): `pip install -r requirements-voice.txt`, instale o binário Piper, defina `YBY_PIPER_MODEL`, e rode `python yby.py listen`. STT padrão: Whisper `base` em CPU. Sem essas deps, `ask` em texto segue normal.
 
