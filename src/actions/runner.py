@@ -134,6 +134,24 @@ def run_command(
             stderr=stderr,
             timed_out=True,
         )
+    except FileNotFoundError:
+        return RunResult(
+            decision=decision,
+            approved=True,
+            executed=False,
+            exit_code=127,
+            stdout="",
+            stderr=f"comando não encontrado: {argv[0]}",
+        )
+    except OSError as exc:
+        return RunResult(
+            decision=decision,
+            approved=True,
+            executed=False,
+            exit_code=126,
+            stdout="",
+            stderr=f"falha ao executar {argv[0]}: {exc}",
+        )
 
     return RunResult(
         decision=decision,

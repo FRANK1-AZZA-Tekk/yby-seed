@@ -244,7 +244,7 @@ def listen_cmd(heavy: bool, no_memory: bool) -> None:
 @click.option(
     "--interval",
     default=None,
-    type=float,
+    type=click.FloatRange(min=0.0, min_open=True),
     help="Segundos entre checagens (padrão: YBY_HUB_INTERVAL ou 60).",
 )
 @click.option(
@@ -298,10 +298,15 @@ def gate(comando: tuple[str, ...]) -> None:
 def note(titulo: str, texto: tuple[str, ...]) -> None:
     """Grava uma nota Markdown no vault Obsidian."""
 
+    corpo = " ".join(texto).strip()
+    if not corpo:
+        click.echo('Informe o conteúdo da nota. Exemplo: yby note "titulo" "texto"', err=True)
+        raise SystemExit(1)
+
     load_dotenv(override=False)
     try:
         vault = vault_from_env()
-        path = vault.write_note(titulo, " ".join(texto).strip() + "\n")
+        path = vault.write_note(titulo, corpo + "\n")
     except VaultError as exc:
         click.echo(str(exc), err=True)
         raise SystemExit(1) from exc
@@ -458,11 +463,15 @@ def agent_cmd(
     "--limit",
     default=3,
     show_default=True,
-    type=int,
+    type=click.IntRange(min=1),
     help="Quantidade máxima de notas retornadas.",
 )
 def recall(consulta: str, semantic: bool, limit: int) -> None:
     """Busca notas no índice do vault (palavra-chave ou --semantic local)."""
+
+    if not consulta.strip():
+        click.echo('Informe uma consulta. Exemplo: yby recall "projeto"', err=True)
+        raise SystemExit(1)
 
     load_dotenv(override=False)
     try:
