@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 data/
+!tests/data/
 .env
 logs/
 pr-review-comment.md

@@ -119,7 +119,8 @@ Hub no boot: `bash scripts/install-hub-service.sh --enable`. Detalhe: [PLATFORM.
 | `YBY_CLOUD_*` / `OPENROUTER_API_KEY` | nuvem primária (OpenRouter free por padrão); só com roteamento pesado/`--heavy` + gate |
 | `YBY_GROK_*` / `XAI_API_KEY` | Grok configurável; **não** é chamado automaticamente se OpenRouter falhar (D12, #42) |
 | Falha Ollama (caminho local) | **não** dispara nuvem automática (D12 / fase P); ver `HybridEngine._after_local_failure` |
-| `YBY_CACHE_*`, `YBY_CACHE_PATH`, `YBY_CLOUD_CONTEXT_MAX_CHARS` | cache TTL (disco em `~/.local/state/yby-seed/response-cache.json`; `YBY_CACHE_PATH=memory` desliga o arquivo) e limite de **entrada** (caracteres) na nuvem |
+| `YBY_CACHE_*`, `YBY_CACHE_PATH`, `YBY_CLOUD_CONTEXT_MAX_CHARS` | cache TTL com namespaces `local` e `cloud` separados (disco em `~/.local/state/yby-seed/response-cache.json` no Linux/POSIX ou `%LOCALAPPDATA%\yby-seed\response-cache.json` / `~/AppData/Local/yby-seed` no Windows; `YBY_CACHE_PATH=memory` desliga o arquivo) e limite de **entrada** (caracteres) na nuvem |
+| `YBY_CLOUD_CONFIRM_PATH`, `YBY_CLOUD_CONFIRM_TTL_SECONDS` | persistência da confirmação de nuvem entre comandos CLI (padrão `cloud-confirm.json` na pasta de estado, TTL 3600s; `off`/`memory` desliga) |
 | `YBY_CLOUD_MAX_OUTPUT_TOKENS` | teto de **saída** na chamada cloud (`max_tokens` no POST; padrão 512). Distinto de orçamento `YBY_CLOUD_*_TOKEN_LIMIT` (contabilidade local) |
 | `YBY_OLLAMA_NUM_CTX`, `YBY_OLLAMA_NUM_PREDICT`, `YBY_OLLAMA_THINK` | contexto local (padrão 4096, cabe em 4 GB), teto de tokens (padrão 1024) e thinking do Ollama (padrão omitido no JSON; `sim` envia `think: true`) |
 | `YBY_PLANNER_PROMPT_MAX_CHARS` | teto do prompt do planner Ollama (caracteres; padrão 8192; mínimo 256). Só afeta projeção enviada ao modelo — não trunca o resultado do agente. |

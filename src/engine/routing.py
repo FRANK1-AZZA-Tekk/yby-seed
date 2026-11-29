@@ -12,7 +12,8 @@ Sinais, em OU:
    quando está definida (frases separadas por vírgula).
 2. Tamanho: caracteres do pedido >= `YBY_HEAVY_MIN_CHARS` (padrão 1200),
    ou linhas >= `YBY_HEAVY_MIN_LINES` (padrão 25).
-3. Complexidade: quantidade de `?` >= `YBY_HEAVY_MIN_QUESTIONS` (padrão 3).
+3. Complexidade: quantidade de `?` >= `YBY_HEAVY_MIN_QUESTIONS` (padrão 3),
+   ignorando `?` dentro de blocos de código (crases/tildes) e strings entre aspas.
 
 Sem esses sinais, o destino é o Ollama local. A escolha daqui não consulta
 a rede. Falha do Ollama no caminho local não dispara nuvem silenciosa (D12);
@@ -21,8 +22,21 @@ nuvem só entra quando o roteamento já pediu (sinais acima / `--heavy`).
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Literal
+
+# Blocos de código (``` / ~~~), código inline (`...`) e strings entre aspas
+# onde `?` é sintaxe/literal e não pergunta em linguagem natural.
+_IGNORED_QUESTION_SPANS_RE = re.compile(
+    r"```[\s\S]*?```"
+    r"|~~~[\s\S]*?~~~"
+    r"|\"\"\"[\s\S]*?\"\"\""
+    r"|'''[\s\S]*?'''"
+    r"|`[^`\n]*`"
+    r"|\"(?:\\.|[^\"\\\n])*\""
+    r"|(?<!\w)'(?:\\.|[^'\\\n])*'(?!\w)"
+)
 
 DEFAULT_HEAVY_PHRASES: tuple[str, ...] = (
     "pensa mais",
@@ -86,7 +100,7 @@ def decide_route(
         reasons.append(f"tamanho: {lines} linhas (limite {heavy_min_lines})")
         codes.append("many_lines")
 
-    questions = prompt.count("?")
+    questions = _count_questions(prompt)
     if questions >= heavy_min_questions:
         reasons.append(f"complexidade: {questions} perguntas (limite {heavy_min_questions})")
         codes.append("many_questions")
@@ -110,6 +124,15 @@ def route_display_reasons(decision: RouteDecision) -> tuple[str, ...]:
         else:
             displayed.append(reason)
     return tuple(displayed)
+
+
+def _count_questions(prompt: str) -> int:
+    """Conta `?` fora de blocos de código e strings literais."""
+
+    if "?" not in prompt:
+        return 0
+    cleaned = _IGNORED_QUESTION_SPANS_RE.sub(" ", prompt)
+    return cleaned.count("?")
 
 
 def _line_count(prompt: str) -> int:

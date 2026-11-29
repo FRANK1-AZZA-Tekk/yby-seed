@@ -2,17 +2,26 @@
 
 from __future__ import annotations
 
+import json
+import math
 import os
 import sys
-from collections.abc import Callable
+import tempfile
+import time
+import uuid
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from src.engine.budget import CloudBudget, CODE_BLOCKED_BUDGET, CODE_BLOCKED_LOCAL_ONLY, CODE_BLOCKED_NO_TTY
+from src.engine.budget import (
+    CODE_BLOCKED_BUDGET,
+    CODE_BLOCKED_LOCAL_ONLY,
+    CODE_BLOCKED_NO_TTY,
+    CloudBudget,
+)
 from src.engine.cache import ResponseCache
 from src.engine.cloud_usage_log import (
-    CloudUsageLog,
     EVENT_BLOCKED_BUDGET,
     EVENT_BLOCKED_LOCAL_ONLY,
     EVENT_BLOCKED_NO_TTY,
@@ -21,6 +30,7 @@ from src.engine.cloud_usage_log import (
     EVENT_CONFIRMED,
     EVENT_FAILED,
     EVENT_REQUESTED,
+    CloudUsageLog,
     utc_timestamp,
 )
 from src.engine.config import EngineConfig
@@ -42,6 +52,11 @@ SYSTEM_PROMPT = (
     "Responda no idioma do pedido, de forma direta e útil. "
     "Não execute comandos, não acesse arquivos e não chame ferramentas."
 )
+
+LOCAL_CACHE_TAG = "local"
+CLOUD_CACHE_PREFIX = "cloud"
+DEFAULT_CLOUD_CONFIRM_TTL_SECONDS = 3600.0
+CLOUD_CONFIRM_FILENAME = "cloud-confirm.json"
 
 ProviderName = Literal["local", "cloud", "none"]
 
@@ -90,6 +105,9 @@ class HybridEngine:
         budget: CloudBudget | None = None,
         confirm_fn: Callable[[str], bool] | None = None,
         has_tty_fn: Callable[[], bool] | None = None,
+        cloud_confirm_path: Path | None = None,
+        cloud_confirm_ttl_seconds: float = DEFAULT_CLOUD_CONFIRM_TTL_SECONDS,
+        clock: Callable[[], float] | None = None,
     ) -> None:
         self.config = config
         self.ollama = ollama
@@ -107,6 +125,9 @@ class HybridEngine:
                 lambda: sys.stdin.isatty() and sys.stdout.isatty()
             )
         self._cloud_session_confirmed = False
+        self._cloud_confirm_path = cloud_confirm_path
+        self._cloud_confirm_ttl_seconds = max(float(cloud_confirm_ttl_seconds), 0.0)
+        self._clock = clock or time.time
         self._budget_warn: str | None = None
         self._sanitize_notice: str | None = None
 
@@ -120,25 +141,35 @@ class HybridEngine:
             if callable(closer):
                 closer()
 
-    def reply(self, prompt: str, *, explicit_heavy: bool = False) -> EngineReply:
+    def reply(
+        self,
+        prompt: str,
+        *,
+        explicit_heavy: bool = False,
+        explicit_local_fallback: bool = False,
+    ) -> EngineReply:
         decision = route_decision_from_config(
             self.config,
             prompt,
             explicit_heavy=explicit_heavy,
         )
         if decision.target == "cloud":
-            return self._cloud_first(prompt, decision)
+            return self._cloud_first(
+                prompt,
+                decision,
+                explicit_local_fallback=explicit_local_fallback,
+            )
         return self._local_first(prompt, decision)
 
     def _local_first(self, prompt: str, decision: RouteDecision) -> EngineReply:
-        cached = self._lookup(prompt, model=self.config.local_model)
+        cached = self._lookup_local(prompt)
         if cached is not None:
             return EngineReply(cached, "local", self.config.local_model, decision.reasons, None)
         try:
             text = self.ollama.complete(prompt, model=self.config.local_model, system=SYSTEM_PROMPT)
         except ProviderError as exc:
             return self._after_local_failure(decision, exc)
-        self._store(prompt, text, model=self.config.local_model)
+        self._store_local(prompt, text)
         return EngineReply(text, "local", self.config.local_model, decision.reasons, None)
 
     def _after_local_failure(
@@ -160,7 +191,13 @@ class HybridEngine:
             ),
         )
 
-    def _cloud_first(self, prompt: str, decision: RouteDecision) -> EngineReply:
+    def _cloud_first(
+        self,
+        prompt: str,
+        decision: RouteDecision,
+        *,
+        explicit_local_fallback: bool = False,
+    ) -> EngineReply:
         why = "; ".join(decision.reasons)
         self._budget_warn = None
         cached = self._lookup_cloud(prompt)
@@ -173,7 +210,12 @@ class HybridEngine:
                 self._compose_cloud_notice(),
             )
         if not self.cloud.has_credentials():
-            return self._local_without_cloud_key(prompt, decision, why)
+            return self._local_without_cloud_key(
+                prompt,
+                decision,
+                why,
+                explicit_local_fallback=explicit_local_fallback,
+            )
 
         blocked = self._cloud_gate_reply(prompt, decision, purpose="route_cloud")
         if blocked is not None:
@@ -182,12 +224,18 @@ class HybridEngine:
                 prompt,
                 decision,
                 blocked.notice or "nuvem bloqueada",
+                explicit_local_fallback=explicit_local_fallback,
             )
 
         try:
             result = self._cloud_call(prompt, purpose="route_cloud")
         except ProviderError as cloud_error:
-            return self._local_after_cloud_failure(prompt, decision, cloud_error)
+            return self._local_after_cloud_failure(
+                prompt,
+                decision,
+                cloud_error,
+                explicit_local_fallback=explicit_local_fallback,
+            )
         return EngineReply(
             result.text,
             "cloud",
@@ -201,6 +249,8 @@ class HybridEngine:
         prompt: str,
         decision: RouteDecision,
         why: str,
+        *,
+        explicit_local_fallback: bool = False,
     ) -> EngineReply:
         prefix = (
             f"Pedido encaminhado à nuvem ({why}). YBY_CLOUD_API_KEY não está definida."
@@ -210,6 +260,7 @@ class HybridEngine:
             decision,
             prefix=prefix,
             failure_prefix=prefix,
+            explicit_local_fallback=explicit_local_fallback,
         )
 
     def _local_after_cloud_failure(
@@ -217,6 +268,8 @@ class HybridEngine:
         prompt: str,
         decision: RouteDecision,
         cloud_error: ProviderError,
+        *,
+        explicit_local_fallback: bool = False,
     ) -> EngineReply:
         prefix = f"Nuvem falhou ({cloud_error})."
         return self._reply_from_local(
@@ -224,6 +277,7 @@ class HybridEngine:
             decision,
             prefix=prefix,
             failure_prefix=prefix,
+            explicit_local_fallback=explicit_local_fallback,
         )
 
     def _local_after_cloud_block(
@@ -231,6 +285,8 @@ class HybridEngine:
         prompt: str,
         decision: RouteDecision,
         reason: str,
+        *,
+        explicit_local_fallback: bool = False,
     ) -> EngineReply:
         clean = reason.strip().rstrip(".")
         prefix = f"Nuvem indisponível ({clean})."
@@ -239,6 +295,7 @@ class HybridEngine:
             decision,
             prefix=prefix,
             failure_prefix=prefix,
+            explicit_local_fallback=explicit_local_fallback,
         )
 
     def _reply_from_local(
@@ -248,16 +305,19 @@ class HybridEngine:
         *,
         prefix: str,
         failure_prefix: str,
+        explicit_local_fallback: bool = False,
     ) -> EngineReply:
-        cached = self._lookup(prompt, model=self.config.local_model)
-        if cached is not None:
-            return EngineReply(
-                cached,
-                "local",
-                self.config.local_model,
-                decision.reasons,
-                f"{prefix} Respondi com o cache local ({self.config.local_model}).",
-            )
+        use_local_cache = decision.target == "local" or explicit_local_fallback
+        if use_local_cache:
+            cached = self._lookup_local(prompt)
+            if cached is not None:
+                return EngineReply(
+                    cached,
+                    "local",
+                    self.config.local_model,
+                    decision.reasons,
+                    f"{prefix} Respondi com o cache local ({self.config.local_model}).",
+                )
         try:
             text = self.ollama.complete(
                 prompt, model=self.config.local_model, system=SYSTEM_PROMPT
@@ -270,7 +330,8 @@ class HybridEngine:
                 decision.reasons,
                 f"{failure_prefix} Ollama também falhou ({local_error}).",
             )
-        self._store(prompt, text, model=self.config.local_model)
+        if use_local_cache:
+            self._store_local(prompt, text)
         return EngineReply(
             text,
             "local",
@@ -323,7 +384,9 @@ class HybridEngine:
             }
         )
 
-        needs_confirm = self.budget.require_confirm and not self._cloud_session_confirmed
+        needs_confirm = (
+            self.budget.require_confirm and not self._has_valid_cloud_confirmation()
+        )
         if needs_confirm:
             question = (
                 "Este pedido pode usar nuvem (tokens/custo). Confirmar? [s/n]"
@@ -347,7 +410,7 @@ class HybridEngine:
                     decision.reasons,
                     "Uso de nuvem cancelado pelo usuário.",
                 )
-            self._cloud_session_confirmed = True
+            self._persist_cloud_confirmation()
             self.cloud_log.append(
                 {
                     "timestamp": utc_timestamp(),
@@ -360,6 +423,81 @@ class HybridEngine:
                 }
             )
         return None
+
+    def _has_valid_cloud_confirmation(self) -> bool:
+        if self._cloud_session_confirmed:
+            return True
+        if self._cloud_confirm_path is None or self._cloud_confirm_ttl_seconds <= 0:
+            return False
+        if not self._cloud_confirm_path.is_file():
+            return False
+        try:
+            raw = json.loads(self._cloud_confirm_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            return False
+        if not isinstance(raw, dict):
+            return False
+        confirmed_at = raw.get("confirmed_at")
+        expires_at = raw.get("expires_at")
+        if (
+            isinstance(confirmed_at, bool)
+            or not isinstance(confirmed_at, (int, float))
+            or not math.isfinite(float(confirmed_at))
+        ):
+            return False
+        now = float(self._clock())
+        confirmed_ts = float(confirmed_at)
+        if confirmed_ts > now + 60.0:
+            return False
+        if (
+            isinstance(expires_at, (int, float))
+            and not isinstance(expires_at, bool)
+            and math.isfinite(float(expires_at))
+        ):
+            effective_expiry = min(
+                float(expires_at),
+                confirmed_ts + self._cloud_confirm_ttl_seconds,
+            )
+        else:
+            effective_expiry = confirmed_ts + self._cloud_confirm_ttl_seconds
+        if effective_expiry <= now:
+            return False
+        self._cloud_session_confirmed = True
+        return True
+
+    def _persist_cloud_confirmation(self) -> None:
+        self._cloud_session_confirmed = True
+        if self._cloud_confirm_path is None or self._cloud_confirm_ttl_seconds <= 0:
+            return
+        now = float(self._clock())
+        payload = {
+            "token": uuid.uuid4().hex,
+            "confirmed_at": now,
+            "expires_at": now + self._cloud_confirm_ttl_seconds,
+        }
+        tmp_path: Path | None = None
+        try:
+            self._cloud_confirm_path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp_name = tempfile.mkstemp(
+                dir=str(self._cloud_confirm_path.parent),
+                prefix=f".{self._cloud_confirm_path.name}.",
+                suffix=".tmp",
+            )
+            tmp_path = Path(tmp_name)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(json.dumps(payload, ensure_ascii=False))
+            try:
+                os.chmod(tmp_path, 0o600)
+            except OSError:
+                pass
+            os.replace(tmp_path, self._cloud_confirm_path)
+            try:
+                os.chmod(self._cloud_confirm_path, 0o600)
+            except OSError:
+                pass
+        except OSError:
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
 
     def _lookup(
         self,
@@ -376,21 +514,56 @@ class HybridEngine:
         )
         return self.cache.get(key)
 
+    def _lookup_local(self, prompt: str) -> str | None:
+        return self._lookup(
+            prompt,
+            model=self.config.local_model,
+            cache_extra=LOCAL_CACHE_TAG,
+        )
+
     def _lookup_cloud(self, prompt: str) -> str | None:
         outbound, _stats = self._prepare_cloud_prompt(prompt)
-        return self._lookup(
+        cached = self._lookup(
             outbound,
             model=self.config.cloud_model,
             cache_extra=self._cloud_cache_tag(),
         )
+        if cached is not None:
+            return cached
+        legacy_tag = f"max_tokens={self.config.cloud_max_output_tokens}"
+        return self._lookup(
+            outbound,
+            model=self.config.cloud_model,
+            cache_extra=legacy_tag,
+        )
 
-    def _store(self, prompt: str, text: str, *, model: str) -> None:
-        key = self.cache.make_key(prompt, model=model, system=SYSTEM_PROMPT, cache_extra="")
+    def _store(
+        self,
+        prompt: str,
+        text: str,
+        *,
+        model: str,
+        cache_extra: str = LOCAL_CACHE_TAG,
+    ) -> None:
+        key = self.cache.make_key(
+            prompt,
+            model=model,
+            system=SYSTEM_PROMPT,
+            cache_extra=cache_extra,
+        )
         self.cache.set(key, text)
+
+    def _store_local(self, prompt: str, text: str) -> None:
+        self._store(
+            prompt,
+            text,
+            model=self.config.local_model,
+            cache_extra=LOCAL_CACHE_TAG,
+        )
 
     @staticmethod
     def _cloud_cache_extra(max_output_tokens: int) -> str:
-        return f"max_tokens={max_output_tokens}"
+        return f"{CLOUD_CACHE_PREFIX}:max_tokens={max_output_tokens}"
 
     def _cloud_cache_tag(self) -> str:
         return self._cloud_cache_extra(self.config.cloud_max_output_tokens)
@@ -519,23 +692,86 @@ def _blocked_event(code: str) -> str:
     return EVENT_BLOCKED_BUDGET
 
 
-def _response_cache(config: EngineConfig) -> ResponseCache:
+def _default_state_dir(
+    *,
+    environ: Mapping[str, str] | None = None,
+    platform: str | None = None,
+) -> Path:
+    """Diretório de estado multi-plataforma (POSIX XDG / Windows AppData\\Local)."""
+
+    env = os.environ if environ is None else environ
+    plat = sys.platform if platform is None else platform
+    if plat.startswith("win") or plat == "cygwin":
+        local_app_data = env.get("LOCALAPPDATA", "").strip()
+        if local_app_data:
+            return Path(local_app_data) / "yby-seed"
+        return Path.home() / "AppData" / "Local" / "yby-seed"
+    xdg_state = env.get("XDG_STATE_HOME", "").strip()
+    if xdg_state:
+        return Path(xdg_state).expanduser() / "yby-seed"
+    return Path.home() / ".local" / "state" / "yby-seed"
+
+
+def _cloud_confirm_ttl_seconds(environ: Mapping[str, str] | None = None) -> float:
+    env = os.environ if environ is None else environ
+    raw = env.get("YBY_CLOUD_CONFIRM_TTL_SECONDS", "").strip()
+    if not raw:
+        return DEFAULT_CLOUD_CONFIRM_TTL_SECONDS
+    try:
+        value = float(raw)
+    except ValueError:
+        return DEFAULT_CLOUD_CONFIRM_TTL_SECONDS
+    if not math.isfinite(value) or value <= 0:
+        return 0.0
+    return value
+
+
+def _cloud_confirm_path(
+    environ: Mapping[str, str] | None = None,
+    *,
+    platform: str | None = None,
+) -> Path | None:
+    env = os.environ if environ is None else environ
+    raw = env.get("YBY_CLOUD_CONFIRM_PATH", "").strip()
+    if raw.casefold() in {"memory", "off", "0", "-"}:
+        return None
+    try:
+        path = (
+            Path(raw).expanduser()
+            if raw
+            else _default_state_dir(environ=env, platform=platform)
+            / CLOUD_CONFIRM_FILENAME
+        )
+        path.parent.mkdir(parents=True, exist_ok=True)
+    except (OSError, RuntimeError):
+        return None
+    return path
+
+
+def _response_cache(
+    config: EngineConfig,
+    *,
+    environ: Mapping[str, str] | None = None,
+    platform: str | None = None,
+) -> ResponseCache:
     """Cache em memória, ou em disco para o CLI que sai a cada pedido."""
 
     ttl = config.cache_ttl_seconds
     if ttl <= 0:
         return ResponseCache(ttl_seconds=ttl)
-    raw = os.environ.get("YBY_CACHE_PATH", "").strip()
+    env = os.environ if environ is None else environ
+    raw = env.get("YBY_CACHE_PATH", "").strip()
     if raw.casefold() in {"memory", "off", "0", "-"}:
         return ResponseCache(ttl_seconds=ttl)
-    path = (
-        Path(raw).expanduser()
-        if raw
-        else Path.home() / ".local" / "state" / "yby-seed" / "response-cache.json"
-    )
     try:
+        path = (
+            Path(raw).expanduser()
+            if raw
+            else _default_state_dir(environ=env, platform=platform)
+            / "response-cache.json"
+        )
         path.parent.mkdir(parents=True, exist_ok=True)
-    except OSError:
+    except (OSError, RuntimeError):
         return ResponseCache(ttl_seconds=ttl)
     return ResponseCache(ttl_seconds=ttl, path=path)
 
@@ -586,4 +822,6 @@ def engine_from_env(
         budget=budget,
         confirm_fn=effective_confirm,
         has_tty_fn=effective_tty,
+        cloud_confirm_path=_cloud_confirm_path(),
+        cloud_confirm_ttl_seconds=_cloud_confirm_ttl_seconds(),
     )
