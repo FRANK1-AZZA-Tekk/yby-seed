@@ -27,6 +27,7 @@ import asyncio
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import click
 from dotenv import load_dotenv
@@ -246,7 +247,12 @@ def listen_cmd(heavy: bool, no_memory: bool) -> None:
     type=float,
     help="Segundos entre checagens (padrão: YBY_HUB_INTERVAL ou 60).",
 )
-def hub_cmd(once: bool, interval: float | None) -> None:
+@click.option(
+    "--check-ports",
+    is_flag=True,
+    help="Valida que configuração e sockets do hub restringem-se ao loopback.",
+)
+def hub_cmd(once: bool, interval: float | None, check_ports: bool) -> None:
     """Keepalive do hub: pinga o Ollama em loop (serviço systemd)."""
 
     argv: list[str] = []
@@ -254,6 +260,8 @@ def hub_cmd(once: bool, interval: float | None) -> None:
         argv.append("--once")
     if interval is not None:
         argv.extend(["--interval", str(interval)])
+    if check_ports:
+        argv.append("--check-ports")
     raise SystemExit(hub_main(argv))
 
 
@@ -320,16 +328,24 @@ def note(titulo: str, texto: tuple[str, ...]) -> None:
     help="Planner via Ollama local (não usa nuvem neste comando).",
 )
 @click.option("--json", "as_json", is_flag=True, help="Saída estruturada em JSON.")
+@click.option(
+    "--no-memory",
+    is_flag=True,
+    help="Desabilita a gravação automática de nota no vault nesta execução.",
+)
 def agent_cmd(
     tarefa: tuple[str, ...],
     max_steps: int,
     script: Path | None,
     local: bool,
     as_json: bool,
+    no_memory: bool,
 ) -> None:
     """Loop de agente controlado (P0). Fora do fluxo padrão do `ask`.
 
-    Sem --script, use --local com Ollama. Tools: echo_json, vault_search (se YBY_VAULT_PATH).
+    Sem --script, use --local com Ollama. Tools: echo_json, vault_search e
+    vault_search_semantic (se YBY_VAULT_PATH). Ao concluir (`completed`), grava
+    memória automática local (respeita --no-memory, YBY_AUTO_MEMORY e D10).
     """
 
     load_dotenv(override=False)
@@ -409,6 +425,12 @@ def agent_cmd(
                     click.echo(f"  [{step.kind}] erro: {step.error}", err=True)
 
         if result.status == "completed":
+            _run_auto_memory(
+                texto,
+                _format_agent_reply_for_memory(result.final_answer),
+                no_memory=no_memory,
+                confirm_on_stderr=as_json,
+            )
             raise SystemExit(0)
         if result.status == "aborted":
             raise SystemExit(2)
@@ -426,12 +448,36 @@ def agent_cmd(
 
 @cli.command()
 @click.argument("consulta")
-def recall(consulta: str) -> None:
-    """Busca notas no índice do vault. Não chama a rede."""
+@click.option(
+    "--semantic",
+    is_flag=True,
+    help="Busca semântica via embeddings locais (Ollama), com fallback para palavra-chave.",
+)
+@click.option(
+    "-k",
+    "--limit",
+    default=3,
+    show_default=True,
+    type=int,
+    help="Quantidade máxima de notas retornadas.",
+)
+def recall(consulta: str, semantic: bool, limit: int) -> None:
+    """Busca notas no índice do vault (palavra-chave ou --semantic local)."""
 
     load_dotenv(override=False)
     try:
-        hits = vault_from_env().search(consulta)
+        vault = vault_from_env()
+        if semantic:
+            result = vault.search_semantic(consulta, k=limit)
+            if result.fallback_reason:
+                click.echo(
+                    f"Aviso: busca semântica indisponível ({result.fallback_reason}); "
+                    "usando busca por palavra-chave.",
+                    err=True,
+                )
+            hits = result.hits
+        else:
+            hits = vault.search(consulta, k=limit)
     except VaultError as exc:
         click.echo(str(exc), err=True)
         raise SystemExit(1) from exc
@@ -499,8 +545,30 @@ def _confirm_cloud(message: str) -> bool:
     return answer in {"s", "sim", "y", "yes"}
 
 
+def _confirm_stderr(message: str) -> bool:
+    answer = click.prompt(
+        message,
+        default="n",
+        show_default=False,
+        err=True,
+    ).strip().casefold()
+    return answer in {"s", "sim", "y", "yes"}
+
+
 def _has_tty() -> bool:
     return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def _format_agent_reply_for_memory(final_answer: dict[str, Any] | None) -> str:
+    """Serializa `final_answer` do agente em texto limpo para memória automática."""
+
+    if not final_answer:
+        return ""
+    if len(final_answer) == 1:
+        only_value = next(iter(final_answer.values()))
+        if isinstance(only_value, str):
+            return only_value.strip()
+    return json.dumps(final_answer, ensure_ascii=False)
 
 
 def _run_auto_memory(
@@ -509,14 +577,15 @@ def _run_auto_memory(
     *,
     no_memory: bool,
     voice_config: VoiceConfig | None = None,
+    confirm_on_stderr: bool = False,
 ) -> None:
-    """Grava nota automática no vault após entregar a resposta do `ask`."""
+    """Grava nota automática no vault após concluir `ask`, `listen` ou `agent`."""
 
     result = maybe_save_auto_note(
         prompt,
         reply_text,
         enabled=not no_memory,
-        confirm_fn=_confirm_cloud,
+        confirm_fn=_confirm_stderr if confirm_on_stderr else _confirm_cloud,
         has_tty_fn=_has_tty,
         error_fn=lambda msg: click.echo(msg, err=True),
     )

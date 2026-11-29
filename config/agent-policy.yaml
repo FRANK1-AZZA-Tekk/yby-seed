@@ -24,6 +24,11 @@ actions:
     risk: read
     description: "Busca no vault; não altera notas, mas pode reescrever o índice derivado .yby/index.json."
 
+  vault_search_semantic:
+    autonomy: autonomous
+    risk: read
+    description: "Busca semântica no vault; não altera notas, mas pode atualizar o índice derivado .yby/semantic.sqlite3."
+
   shell.exec:
     autonomy: human_only
     risk: privileged

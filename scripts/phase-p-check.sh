@@ -82,12 +82,37 @@ grep_unit "unit-envfile" '^EnvironmentFile=' scripts/yby-hub.service \
   "EnvironmentFile (segredos fora do unit)"
 grep_unit "unit-name-yby-hub" 'yby-hub|hub keepalive' scripts/yby-hub.service \
   "nome/escopo yby-hub (decisão P #7 / A)"
+grep_unit "unit-wantedby-reboot" '^WantedBy=default\.target' scripts/yby-hub.service \
+  "WantedBy=default.target (pronto para boot/reboot)"
 
 need_file "install-hub-script" scripts/install-hub-service.sh "instalador unit de usuário"
 if grep -q 'systemctl --user\|systemd/user' scripts/install-hub-service.sh 2>/dev/null; then
   pass "unit-user-scope" "install-hub-service.sh usa systemd de usuário (decisão P #1 / A)"
 else
   fail "unit-user-scope" "install-hub-service.sh não referencia systemd --user"
+fi
+if grep -q 'enable-linger' scripts/install-hub-service.sh 2>/dev/null; then
+  pass "unit-linger-hint" "install-hub-service.sh orienta loginctl enable-linger pós-reboot"
+else
+  fail "unit-linger-hint" "install-hub-service.sh sem referência a enable-linger"
+fi
+echo
+
+# --- Alerta visível Ollama + validação loopback ---
+echo "## Repo — alerta Ollama e isolamento loopback"
+if grep -q 'emit_ollama_alert' src/platform/hub.py 2>/dev/null \
+  && grep -q 'ALERTA YBY HUB' src/platform/hub.py 2>/dev/null; then
+  pass "hub-ollama-alert" "alerta visível em stderr implementado em src/platform/hub.py"
+else
+  fail "hub-ollama-alert" "alerta visível de falha do Ollama ausente em src/platform/hub.py"
+fi
+
+PY_BIN="${ROOT}/.venv/bin/python"
+[[ -x "$PY_BIN" ]] || PY_BIN="python3"
+if PYTHONPATH=. YBY_HUB_LOG=/tmp/yby-phase-p-hub.log "$PY_BIN" -m src.platform.hub --check-ports >/tmp/yby-phase-p-ports.log 2>&1; then
+  pass "hub-loopback-ports" "hub --check-ports OK (nenhuma porta/config fora do loopback)"
+else
+  fail "hub-loopback-ports" "hub --check-ports falhou — ver /tmp/yby-phase-p-ports.log"
 fi
 echo
 
@@ -112,6 +137,24 @@ if grep -Eq 'yby-vault-backup\.timer|systemctl --user' docs/BACKUP.md 2>/dev/nul
   pass "backup-timer-docs" "BACKUP.md documenta enable do timer --user"
 else
   fail "backup-timer-docs" "BACKUP.md sem instrução do timer de usuário"
+fi
+
+TMP_BACKUP_WORK="$(mktemp -d)"
+trap 'rm -rf "${TMP_BACKUP_WORK}"' EXIT
+mkdir -p "${TMP_BACKUP_WORK}/vault" "${TMP_BACKUP_WORK}/backups"
+printf '# smoke\nrestauracao ok\n' > "${TMP_BACKUP_WORK}/vault/smoke.md"
+if YBY_VAULT_PATH="${TMP_BACKUP_WORK}/vault" YBY_BACKUP_DIR="${TMP_BACKUP_WORK}/backups" \
+  bash scripts/backup-vault.sh >/tmp/yby-phase-p-backup.log 2>&1; then
+  SMOKE_TAR="$(ls -1 "${TMP_BACKUP_WORK}/backups"/yby-vault-*.tar.gz | head -n 1)"
+  if YBY_VAULT_PATH="${TMP_BACKUP_WORK}/restored" \
+    bash scripts/backup-vault.sh --restore "${SMOKE_TAR}" >>/tmp/yby-phase-p-backup.log 2>&1 \
+    && diff -q "${TMP_BACKUP_WORK}/vault/smoke.md" "${TMP_BACKUP_WORK}/restored/smoke.md" >/dev/null 2>&1; then
+    pass "backup-restore-smoke" "backup + restauração real em pasta temporária validados"
+  else
+    fail "backup-restore-smoke" "falha ao restaurar ou validar conteúdo — ver /tmp/yby-phase-p-backup.log"
+  fi
+else
+  fail "backup-restore-smoke" "falha ao gerar backup temporário — ver /tmp/yby-phase-p-backup.log"
 fi
 skip "backup-restore-hub" "restauração real no PC Hub (hardware)"
 skip "backup-daily-cron-hub" "timer/enable real no Hub (hardware; units só no repo)"
