@@ -1,5 +1,17 @@
 # YBY SEED
 
+
+## Ecossistema YBY (canônicos)
+
+| Repo | Papel |
+|---|---|
+| [YBY](https://github.com/FRANK1-AZZA-Tekk/YBY) | Produto / ADRs de produto |
+| [yby-core](https://github.com/FRANK1-AZZA-Tekk/yby-core) | Orquestrador + **Compose canônico** |
+| **yby-seed** (este) | CLI, safety, vault, skills |
+| [yby-watch](https://github.com/FRANK1-AZZA-Tekk/yby-watch) | Firmware wearable |
+
+Telemetria default off. Browser agent fora do modo privado. Ver YBY `docs/adr/`.
+
 [![CI](https://github.com/FRANK1-AZZA-Tekk/yby-seed/actions/workflows/ci.yml/badge.svg)](https://github.com/FRANK1-AZZA-Tekk/yby-seed/actions/workflows/ci.yml)
 
 PC Hub local-first para automações e IA. As decisões de 2026-11-11 estão em [DECISIONS.md](DECISIONS.md) e substituem as anteriores no mesmo assunto.
