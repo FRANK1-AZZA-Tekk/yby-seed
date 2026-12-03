@@ -1,6 +1,6 @@
 # Roadmap — YBY SEED
 
-Estado alinhado ao checklist em [docs/REPOS.md](docs/REPOS.md) e às decisões [D1–D11](DECISIONS.md) (com [D12–D13](DECISIONS.md) para economia e voz em nuvem). Roadmap histórico (MQTT/wearable): [docs/ROADMAP.md](docs/ROADMAP.md) — **não** substitui as fases abaixo.
+Estado alinhado ao checklist em [docs/REPOS.md](docs/REPOS.md) e às decisões [D1–D11](DECISIONS.md) (com [D12–D13](DECISIONS.md) para economia e voz em nuvem). Roadmap histórico (MQTT/wearable): [docs/archive/historical/ROADMAP.md](docs/archive/historical/ROADMAP.md) — **não** substitui as fases abaixo.
 
 | Fase | Descrição | Status |
 |---|---|---|
@@ -35,7 +35,7 @@ Trilha prática para levar o YBY SEED de **CLI local confiável** a **agentes pr
 | **Objetivo** | Dominar o stack operacional e produzir um assistente mínimo com saída estruturada validada, usando o mesmo Ollama/`qwen2.5-coder:3b` (D4) e padrões do repo. |
 | **Duração estimada** | 2–3 semanas (tempo parcial) |
 | **Pré-requisitos** | [docs/DEV.md](docs/DEV.md), ambiente com Ollama, `pytest` verde no clone |
-| **Tópicos essenciais** | Python intermediário (funções, classes, typing, `async`, exceções, módulos, [tests/](tests/)); Git/GitHub, terminal Linux, venv; REST, JSON, HTTP, erros e auth (padrão do [gateway](src/gateway/) em loopback + `GATEWAY_TOKEN` quando usado); LLM (tokens, context window, temperatura, structured outputs, custo/latência — ver [MODEL_CARD.md](MODEL_CARD.md), [docs/PLANEJAMENTO-CUSTOS-IA.md](docs/PLANEJAMENTO-CUSTOS-IA.md)); prompt engineering (system, few-shot, templates, JSON Schema). |
+| **Tópicos essenciais** | Python intermediário (funções, classes, typing, `async`, exceções, módulos, [tests/](tests/)); Git/GitHub, terminal Linux, venv; REST, JSON, HTTP, erros e auth (padrão do [gateway](src/gateway/) em loopback + `GATEWAY_TOKEN` quando usado); LLM (tokens, context window, temperatura, structured outputs, custo/latência — ver [MODEL_CARD.md](MODEL_CARD.md), [docs/archive/historical/PLANEJAMENTO-CUSTOS-IA.md](docs/archive/historical/PLANEJAMENTO-CUSTOS-IA.md)); prompt engineering (system, few-shot, templates, JSON Schema). |
 | **Entregável obrigatório** | Assistente mínimo (script ou comando isolado **fora** do fluxo `ask` até revisão): recebe tarefa → chama **uma** API/ferramenta allowlisted (ex.: HTTP local ou função Python pura) → retorna JSON validado por schema (sem shell livre). |
 | **Critérios de conclusão** | Schema validado em falha e sucesso; nenhum segredo no código; teste `pytest` cobrindo happy path + erro de validação; documentação de 1 página no vault via `note` opcional. |
 | **Métricas de sucesso** | 100% das respostas do entregável passam validação de schema; latência medida anotada; zero chamadas de nuvem se não configurada (D12). |
@@ -49,7 +49,7 @@ Trilha prática para levar o YBY SEED de **CLI local confiável** a **agentes pr
 | **Objetivo** | Agente de pesquisa/documentos com tool calling, memória e RAG local, com aprovação humana antes de escrita ou execução. |
 | **Duração estimada** | 4–6 semanas |
 | **Pré-requisitos** | Fase A concluída; vault configurado ([docs/MEMORY.md](docs/MEMORY.md)); leitura de [src/agents/README.md](src/agents/README.md) e testes em [tests/test_agents*.py](tests/). |
-| **Tópicos essenciais** | Tool/function calling, schemas e validação de args; ReAct, decomposição, retries; memória curta/longa (histórico, resumo, vault); RAG (chunking, embeddings, metadados, avaliação — [docs/ARCHITECTURE_RAG.md](docs/ARCHITECTURE_RAG.md), [src/rag/](src/rag/), Qdrant opcional em [docker-compose.yml](docker-compose.yml)); grafos de estado (referência **yby-core** em repositório separado — D7; ou loop próprio inspirado em stubs em `src/agents/`); human-in-the-loop (D6, D10: `safety` decide, `actions` executa). |
+| **Tópicos essenciais** | Tool/function calling, schemas e validação de args; ReAct, decomposição, retries; memória curta/longa (histórico, resumo, vault); RAG (chunking, embeddings, metadados, avaliação — [docs/archive/historical/ARCHITECTURE_RAG.md](docs/archive/historical/ARCHITECTURE_RAG.md), [src/rag/](src/rag/), Qdrant opcional em [docker-compose.yml](docker-compose.yml)); grafos de estado (referência **yby-core** em repositório separado — D7; ou loop próprio inspirado em stubs em `src/agents/`); human-in-the-loop (D6, D10: `safety` decide, `actions` executa). |
 | **Entregável obrigatório** | Agente de pesquisa: consulta **fontes permitidas** (vault + paths allowlisted), produz resposta com **citações**, persiste rascunho no vault, e só grava/executa após confirmação explícita (mesmo padrão `ask` → sim/não do terminal). |
 | **Critérios de conclusão** | Cada afirmação factual tem fonte rastreável; escrita bloqueada sem aprovação; eval manual em ≥10 perguntas documentado; `pytest` relevante verde (`test_vault`, `tests/rag/`, agentes se tocados). |
 | **Métricas de sucesso** | Taxa de citação correta ≥80% no conjunto de eval manual; 0 execuções `actions` sem passar por `safety`; recall do vault utilizável em ≥70% dos casos de “lembrar nota”. |
@@ -63,7 +63,7 @@ Trilha prática para levar o YBY SEED de **CLI local confiável** a **agentes pr
 | **Objetivo** | Agente rodando no PC Hub com MCP (servidor próprio), guardrails, observabilidade, evals, deploy opcional e controle de custo — ainda local-first. |
 | **Duração estimada** | 6–8 semanas |
 | **Pré-requisitos** | Fase B; fase **P** estável ([docs/PHASE-P-CHECKLIST.md](docs/PHASE-P-CHECKLIST.md)); leitura de [SECURITY.md](SECURITY.md), [src/security/ast_guard.py](src/security/ast_guard.py). |
-| **Tópicos essenciais** | MCP (hosts, clients, servers, tools, auth — **implementação nova** no seed, alinhada a necessidade YBY); MCP server YBY para capacidade concreta (ex.: leitura de vault, automações em `skills/`, hub/Ollama health — sem shell amplo); segurança (least privilege, allowlist, sandbox, prompt injection, secrets, audit); observabilidade ([docs/OBSERVABILITY.md](docs/OBSERVABILITY.md), logs de nuvem D12); evals (datasets, regressão, testes em [tests/](tests/)); deploy ([src/gateway/](src/gateway/), Docker opcional, Postgres/Redis **fases futuras** em [ARCHITECTURE.md](ARCHITECTURE.md)); roteamento/custo ([litellm_config.yaml](litellm_config.yaml), [tests/test_budget.py](tests/test_budget.py)). |
+| **Tópicos essenciais** | MCP (hosts, clients, servers, tools, auth — **implementação nova** no seed, alinhada a necessidade YBY); MCP server YBY para capacidade concreta (ex.: leitura de vault, automações em `skills/`, hub/Ollama health — sem shell amplo); segurança (least privilege, allowlist, sandbox, prompt injection, secrets, audit); observabilidade ([docs/archive/historical/OBSERVABILITY.md](docs/archive/historical/OBSERVABILITY.md), logs de nuvem D12); evals (datasets, regressão, testes em [tests/](tests/)); deploy ([src/gateway/](src/gateway/), Docker opcional, Postgres/Redis **fases futuras** em [ARCHITECTURE.md](ARCHITECTURE.md)); roteamento/custo ([litellm_config.yaml](litellm_config.yaml), [tests/test_budget.py](tests/test_budget.py)). |
 | **Entregável obrigatório** | Agente “production-ready **local**”: MCP server versionado, tracing/log estruturado de tool calls, suite de evals reprodutível, guardrails (AST + allowlist + confirmação), empacotamento Docker **opcional** (núcleo continua sem Docker — D5). |
 | **Critérios de conclusão** | MCP server com escopo fechado documentado; evals rodam no CI ou script documentado; gateway só em `127.0.0.1` se ativo; custo/latência registrados por tarefa; nenhuma regressão em `ruff` + `pytest` do v1. |
 | **Métricas de sucesso** | Ver tabela [Métricas de agente](#métricas-de-agente); bloqueio documentado quando guardrail dispara; custo por tarefa dentro de tetos D12. |
@@ -123,7 +123,7 @@ Trilha prática para levar o YBY SEED de **CLI local confiável** a **agentes pr
 - Criar multi-agentes antes de validar um agente único instrumentado.
 - Dar acesso amplo a arquivos, rede, shell, e-mail ou dispositivos (viola D10).
 - Tratar o LLM como fonte de verdade sem validação ou citação.
-- Usar RAG sem metadados, chunking adequado e avaliação ([docs/ARCHITECTURE_RAG.md](docs/ARCHITECTURE_RAG.md)).
+- Usar RAG sem metadados, chunking adequado e avaliação ([docs/archive/historical/ARCHITECTURE_RAG.md](docs/archive/historical/ARCHITECTURE_RAG.md)).
 - Deixar segurança para depois (AST, gate, token do gateway).
 - Medir apenas “a resposta parece boa”.
 - Construir autonomia sem limites, logs ou botão de parada.
@@ -194,7 +194,7 @@ Currículo genérico de “AI Agents Developer” mapeado para as fases YBY. **N
 | 7 | Tools e function calling | **B** | `safety`/`actions`, skills [skills/](skills/) |
 | 8 | Raciocínio (ReAct, plano, retry) | **B** | Stubs [src/agents/](src/agents/); **não** no `ask` hoje |
 | 9 | Memória (curta, longa, resumo) | **B** | [src/memory](src/memory), vault D8 |
-| 10 | RAG (chunk, embeddings, eval) | **B–C** | [src/rag/](src/rag/), Qdrant opcional, [docs/ARCHITECTURE_RAG.md](docs/ARCHITECTURE_RAG.md) |
+| 10 | RAG (chunk, embeddings, eval) | **B–C** | [src/rag/](src/rag/), Qdrant opcional, [docs/archive/historical/ARCHITECTURE_RAG.md](docs/archive/historical/ARCHITECTURE_RAG.md) |
 | 11 | Frameworks (LangGraph, etc.) | **B–C** | **yby-core** (D7); no seed, loop próprio primeiro |
 | 12 | Multi-agentes | **D** | Só após agente único instrumentado (princípio 8) |
 | 13 | MCP | **C** | Servidor YBY de escopo fechado (backlog P1) |

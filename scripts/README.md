@@ -1,0 +1,16 @@
+# Scripts operacionais
+
+Paths estáveis na raiz de `scripts/` (Makefile, CI, units systemd e allowlist dependem disso). **Não** reorganizar em subpastas sem atualizar consumidores.
+
+| Domínio | Arquivos | Uso |
+|---|---|---|
+| Doctor / gates | `doctor.py`, `phase-p-check.sh` | `make doctor`; Fase P |
+| Eval | `eval_offline.py`, `eval_rag.py` | `make test-eval` / `test-rag` |
+| Skills | `validate_skills.py` | Validação do catálogo `skills/` |
+| Hub / backup | `install-hub-service.sh`, `yby-hub.service`, `backup-vault.sh`, `yby-vault-backup.*` | Platform D9 |
+| CI | `pr_auto_review.py` | workflow PR Review |
+| Demos / legado | `glass_sim.py`, `setup-dev.sh` | Glass offline; setup antigo |
+
+Espelho do unit do hub também em `deploy/systemd/` (teste phase-p exige sync). SoT de instalação: **este** diretório.
+
+Índice do repo: [docs/README.md](../docs/README.md).

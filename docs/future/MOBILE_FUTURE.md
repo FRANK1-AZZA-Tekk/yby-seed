@@ -73,6 +73,6 @@ chmod +x ~/.termux/boot.sh
 
 ## 🔗 Referências
 
-- [Mobile Setup (movido de `docs/MOBILE_SETUP.md`)](MOBILE_SETUP.md)
-- [Android Optimizations (movido de `docs/ANDROID_OPTIMIZATIONS.md`)](ANDROID_OPTIMIZATIONS.md)
+- [Mobile Setup (movido de `docs/MOBILE_SETUP.md`)](../archive/historical/MOBILE_SETUP.md)
+- [Android Optimizations (movido de `docs/ANDROID_OPTIMIZATIONS.md`)](../archive/historical/ANDROID_OPTIMIZATIONS.md)
 - [Roadmap YBY SEED](../README.md#roadmap)

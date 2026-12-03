@@ -5,7 +5,7 @@
 > **Princípio:** observação → diagnóstico → hipótese → proposta → sandbox → validação → relatório → aprovação humana → promoção controlada → rollback.  
 > **Não é:** reescrita livre da seed, merge automático, deploy sem go, nem LangGraph embutido no CLI.
 
-Este doc substitui, como **direção vigente** para auto-evolução, a narrativa aspiracional de [`docs/AUTO_EVOLUTION.md`](../AUTO_EVOLUTION.md) (PostgreSQL+pgvector, Grafana, “aplicar automaticamente”). Aquele arquivo permanece como histórico; **não** descreve o caminho do `ask` nem o v1 atual.
+Este doc substitui, como **direção vigente** para auto-evolução, a narrativa aspiracional de [`docs/archive/historical/AUTO_EVOLUTION.md`](../archive/historical/AUTO_EVOLUTION.md) (PostgreSQL+pgvector, Grafana, “aplicar automaticamente”). Aquele arquivo permanece como histórico; **não** descreve o caminho do `ask` nem o v1 atual.
 
 ---
 
@@ -16,7 +16,7 @@ Este doc substitui, como **direção vigente** para auto-evolução, a narrativa
 | Seed v1 | CLI local-first (`yby.py` → `src/engine`, `safety`, `actions`, `memory`, `voice`, `platform`) — [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`docs/DEV.md`](../DEV.md), [`AGENTS.md`](../../AGENTS.md) |
 | Orquestração multi-agente / LangGraph | Mora em **yby-core** (repo separado, D7 / [`docs/REPOS.md`](../REPOS.md)). Evo **não** importa LangGraph para o seed |
 | D12 | Local primeiro; nuvem só com autorização / necessidade; sem cascade silencioso OpenRouter→Grok |
-| `docs/AUTO_EVOLUTION.md` | Legado aspiracional (Postgres, Redis, auto-apply). Fora do caminho ativo |
+| `docs/archive/historical/AUTO_EVOLUTION.md` | Legado aspiracional (Postgres, Redis, auto-apply). Fora do caminho ativo |
 | SQLite existente | `src/evaluation/metrics_dashboard.py` usa SQLite em `/tmp` — útil como **precedente**, não como store de telemetria sanitizada |
 | AST / sandbox | `src/security/ast_guard.py`, `src/security/sandbox_executor.py` — reutilizar na validação de propostas |
 | Allowlist de shell | `config/safety-allowlist.txt` + `src/safety` — Ring de execução humana; Evo não bypassa |
@@ -522,7 +522,7 @@ src/evo/                    # NOVO — não implementar neste PR de design
   bundles/                  # patches validados
 
 docs/future/EVO_NIGHT_WATCH.md   # este design (vigente)
-docs/AUTO_EVOLUTION.md           # histórico; não seguir
+docs/archive/historical/AUTO_EVOLUTION.md           # histórico; não seguir
 ```
 
 CLI ilustrativo (futuro):
@@ -611,9 +611,9 @@ Fora de escopo até decisão nova: multi-proposta/dia, evolução de yby-core, w
 | Doc | Papel após este design |
 |---|---|
 | Este arquivo | **Direção vigente** Evo / Night Watch |
-| [`docs/AUTO_EVOLUTION.md`](../AUTO_EVOLUTION.md) | Histórico; não implementar |
+| [`docs/archive/historical/AUTO_EVOLUTION.md`](../archive/historical/AUTO_EVOLUTION.md) | Histórico; não implementar |
 | [`docs/future/METRICAS_OBSERVABILIDADE.md`](METRICAS_OBSERVABILIDADE.md) | Catálogo de métricas; collectors devem mapear para ele |
-| [`docs/AGENTIC_SDLC.md`](../AGENTIC_SDLC.md) | Histórico de “5 agentes”; não é o runtime do seed v1 |
+| [`docs/archive/historical/AGENTIC_SDLC.md`](../archive/historical/AGENTIC_SDLC.md) | Histórico de “5 agentes”; não é o runtime do seed v1 |
 | [`ARCHITECTURE.md`](../../ARCHITECTURE.md) / [`DECISIONS.md`](../../DECISIONS.md) | Fonte de verdade do v1 + D12 |
 | yby-core | Orquestração LangGraph — **fora** deste ciclo |
 

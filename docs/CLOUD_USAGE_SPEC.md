@@ -384,7 +384,7 @@ Event lifecycle:
 
 Consumers: `CloudBudget` rollups, future `yby doctor` / local report CLI — **not** remote analytics.
 
-Aligns with bare-metal SQLite bias in `docs/OBSERVABILITY.md` without coupling to MQTT traces.
+Aligns with bare-metal SQLite bias in `docs/archive/historical/OBSERVABILITY.md` without coupling to MQTT traces.
 
 ---
 
@@ -483,6 +483,6 @@ Docs-only landed with this file. Code slices (separate PRs, minimal diffs):
 
 - Issue [#42](https://github.com/FRANK1-AZZA-Tekk/yby-seed/issues/42)
 - `DECISIONS.md` — D11, D12, D13
-- `docs/PLANEJAMENTO-CUSTOS-IA.md` — cost pyramid (human planning)
-- `docs/OBSERVABILITY.md` — local SQLite preference
+- `docs/archive/historical/PLANEJAMENTO-CUSTOS-IA.md` — cost pyramid (human planning)
+- `docs/archive/historical/OBSERVABILITY.md` — local SQLite preference
 - Baseline code: `src/engine/cloud_usage_log.py`, `budget.py`, `hybrid.py`

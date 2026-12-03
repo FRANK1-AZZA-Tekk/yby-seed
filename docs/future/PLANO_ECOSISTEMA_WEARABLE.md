@@ -33,7 +33,7 @@ Evitar programar sem rumo: sequência fixa na seção 8.
 | Firmware T-Watch Plus | Fora da árvore | FRANK_ZER0 / YBY |
 | LangGraph/MQTT orquestração | Separado | `yby-core` (D7) |
 
-`docs/AUTO_EVOLUTION.md` descreve **visão histórica** (PostgreSQL + Learning Agent) — **não** é o caminho do `ask`. Auto-melhoria **realista no v1:** evals, CI, `ruff`/`pytest`, vault de decisões, métricas do roadmap.
+`docs/archive/historical/AUTO_EVOLUTION.md` descreve **visão histórica** (PostgreSQL + Learning Agent) — **não** é o caminho do `ask`. Auto-melhoria **realista no v1:** evals, CI, `ruff`/`pytest`, vault de decisões, métricas do roadmap.
 
 ---
 

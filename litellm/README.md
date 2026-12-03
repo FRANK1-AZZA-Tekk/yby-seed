@@ -1,7 +1,9 @@
-# LiteLLM (espelho)
+# LiteLLM (espelho legado)
 
-A configuração **canônica** do projeto é `litellm_config.yaml` na **raiz** do repositório (D3/D4).
+A configuração **canônica** do projeto é [`litellm_config.yaml`](../litellm_config.yaml) na **raiz** do repositório (D3/D4).
 
-Este diretório (`litellm/config.yaml` + `.env.example`) é um espelho/legado. Prefira editar a raiz. O comando `yby ask` não depende deste proxy: ele usa `src/engine` (Ollama + nuvem direta).
+Este diretório (`litellm/config.yaml` + `.env.example`) é um **espelho/legado**. Prefira editar a raiz. Não delete este diretório sem aprovação explícita.
 
-Ver [docs/DEV.md](../docs/DEV.md).
+O comando `yby ask` **não** depende deste proxy: usa `src/engine` (Ollama + nuvem direta). O proxy LiteLLM é opcional/legado de custo.
+
+Ver [docs/DEV.md](../docs/DEV.md) e [docs/REQUIREMENTS.md](../docs/REQUIREMENTS.md).
