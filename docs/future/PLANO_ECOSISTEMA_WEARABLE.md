@@ -4,7 +4,7 @@
 > **v1 agora:** PC Hub — `engine`, `safety`, `voice`, agente P0 no [ROADMAP.md](../../ROADMAP.md).  
 > **Princípio:** FUNCTION OVER FORM; local-first; IA no hub; wearable = sensor + UI fina + fila.
 
-Documentos irmãos: [SCAN_TWATCH_S3_PLUS.md](SCAN_TWATCH_S3_PLUS.md) (classificação completa 2026-11-19), [FICHA_INVESTIGACAO.md](FICHA_INVESTIGACAO.md), [METRICAS_OBSERVABILIDADE.md](METRICAS_OBSERVABILIDADE.md), [MOBILE_FUTURE.md](MOBILE_FUTURE.md).
+Documentos irmãos: [SCAN_TWATCH_S3_PLUS.md](SCAN_TWATCH_S3_PLUS.md) (classificação completa 2026-11-19), [BENCHMARK_OSS_LOCAL_FIRST.md](BENCHMARK_OSS_LOCAL_FIRST.md) (padrões MQTT/TLS/edge AI e anti-patterns; **sem** merge de forks — D7), [FICHA_INVESTIGACAO.md](FICHA_INVESTIGACAO.md), [METRICAS_OBSERVABILIDADE.md](METRICAS_OBSERVABILIDADE.md), [MOBILE_FUTURE.md](MOBILE_FUTURE.md).
 
 ---
 
