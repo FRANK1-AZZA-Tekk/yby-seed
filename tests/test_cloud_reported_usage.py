@@ -129,6 +129,7 @@ def test_cloud_completed_grava_tokens_reportados(tmp_path) -> None:
         {
             "YBY_CLOUD_MODE": "ask",
             "YBY_CLOUD_LOG_PATH": str(log.path),
+            "YBY_CLOUD_DB_PATH": "off",
             "YBY_CLOUD_REQUIRE_CONFIRM": "0",
             "YBY_CLOUD_MONTHLY_TOKEN_LIMIT": "999999",
         }
@@ -185,6 +186,7 @@ def test_cache_nao_grava_novo_completed_com_reported(tmp_path) -> None:
         {
             "YBY_CLOUD_MODE": "ask",
             "YBY_CLOUD_LOG_PATH": str(log.path),
+            "YBY_CLOUD_DB_PATH": "off",
             "YBY_CLOUD_REQUIRE_CONFIRM": "0",
             "YBY_CLOUD_MONTHLY_TOKEN_LIMIT": "200000",
         }
@@ -246,6 +248,7 @@ def test_orcamento_ignora_tokens_reportados(tmp_path) -> None:
         {
             "YBY_CLOUD_MODE": "ask",
             "YBY_CLOUD_LOG_PATH": str(log.path),
+            "YBY_CLOUD_DB_PATH": "off",
             "YBY_CLOUD_REQUIRE_CONFIRM": "0",
             "YBY_CLOUD_MONTHLY_TOKEN_LIMIT": "500",
             "YBY_CLOUD_DAILY_TOKEN_LIMIT": "500",
@@ -304,6 +307,7 @@ def _engine_sem_cascata(
         {
             "YBY_CLOUD_MODE": "ask",
             "YBY_CLOUD_LOG_PATH": str(log.path),
+            "YBY_CLOUD_DB_PATH": "off",
             "YBY_CLOUD_REQUIRE_CONFIRM": "0",
             "YBY_CLOUD_MONTHLY_TOKEN_LIMIT": "200000",
         }
