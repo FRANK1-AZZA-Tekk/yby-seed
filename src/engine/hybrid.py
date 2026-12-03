@@ -429,7 +429,7 @@ class HybridEngine:
             input_tokens=input_est,
             estimated_cost_usd=est_cost,
             purpose=purpose,
-            session_confirmed=self._cloud_session_confirmed,
+            session_confirmed=self._has_valid_cloud_confirmation(),
             evaluation=evaluation,
         )
         if needs_confirm:
