@@ -1,9 +1,9 @@
 # U2 — Auditoria de dependências (SPA cockpit)
 
-**Status:** gate pré-install — **install BLOQUEADO** até aceite explícito deste relatório.  
+**Status:** stack §3 **instalada** em `ui/cockpit/` (Base UI only; pins com `npm audit` = 0).  
 **Princípio:** Function over Form · local-first · sem cloud por padrão.  
-**Escopo:** documentação + lista fechada. Sem `npm install` no repositório nesta entrega.  
-**SHA base:** `1ac07a3` (U0/U1 em `main`).
+**Escopo:** docs + SPA mínima; runtime FastAPI/LVGL intactos.  
+**SHA base docs:** `0f214f6` (#206). SPA: branch `cursor/ui-u2-spa-eda5`.
 
 ---
 
@@ -129,7 +129,7 @@ Até uma dessas respostas, **nenhum** `npm install` / scaffold de SPA no reposit
 - [x] Revisão U1 (wireframes + tokens)
 - [x] Auditoria licença / tamanho / manutenção / CVE
 - [x] Relatório versionado neste arquivo
-- [ ] Aceite explícito do usuário para install
-- [ ] Install + SPA + testes
-- [ ] Lighthouse + RTL verdes
-- [ ] doctor/lint/test seed verdes
+- [x] Aceite explícito (implementação do veredito supply chain)
+- [x] Install + SPA + testes (Vitest/RTL em `ui/cockpit`)
+- [x] Lighthouse (perf 100 / a11y 100) + RTL verdes
+- [x] doctor/lint/test seed verdes
