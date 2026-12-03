@@ -11,6 +11,7 @@
 | [CI.md](CI.md) | Gate CI, revisão automática de PRs, Bugbot |
 | [PLATFORM.md](PLATFORM.md) | Hub systemd, Syncthing, nuvem (OpenRouter; D12) |
 | [MEMORY.md](MEMORY.md) | Vault Obsidian |
+| [ui/README.md](ui/README.md) | UI U0/U1 — mapa de telas, tokens draft, wireframes Excalidraw (docs only) |
 | [PRIVACY.md](PRIVACY.md) | Privacidade e limites |
 | [../DECISIONS.md](../DECISIONS.md) | D1–D15 (vigentes; **índice na raiz**) |
 | [../ARCHITECTURE.md](../ARCHITECTURE.md) | Arquitetura do v1 (`ask` / safety / engine) |
