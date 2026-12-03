@@ -4,16 +4,16 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-11-27 (referência da `main` e alinhamento de documentação; os demais campos abaixo são o registro da tarefa anterior, de avaliação offline pt-BR, e não foram reverificados).
+**Atualizado:** 2026-11-30 (harness de benchmark local; sem Ollama nesta VM, nenhum número medido).
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | **Avaliação offline pt-BR** — conjunto [evals/ptbr_basico.json](evals/ptbr_basico.json) (6 casos: resposta direta, explicação técnica, tool segura, entrada ambígua, entrada inválida, recusa segura; ficha de admissão no próprio JSON) + executor `scripts/eval_offline.py` (fakes, relógio simulado, sem rede/nuvem/Ollama/`.env`) + `tests/test_eval_offline.py`; seção em [docs/DEV.md](docs/DEV.md#avaliação-offline-pt-br). Mede o pipeline, não o modelo. `src/evaluation` (congelado), produto, D12, route, cache, orçamento e permissões inalterados. Branch `cursor/eval-offline-ptbr-0bef`. |
-| **`main` remoto (base)** | `cb06f07b124bda40ba4b55ffbf05a2879b506539` (fix(memory): tratar caminho inválido de vault no recall, PR #168). |
-| **Validação local** | Registro da tarefa anterior, não reexecutado nesta atualização: `scripts/eval_offline.py` **6/6 ok**, nuvem 0, 1 tool, latência simulada 1505 ms; `test_eval_offline` **29 passed**; `make check` exit 0 (doctor PASS, ruff OK, **803 passed, 1 skipped**); `git diff --check` OK. CI: consultar no SHA final do PR. |
+| **Tarefa desta linha** | **Benchmark local no PC Hub** — harness `scripts/bench_local.py` (stdlib, local-only, loopback) + `tests/test_bench_local.py` (offline) + [docs/benchmarks/](docs/benchmarks/README.md). Cenários: `ask` curto, `ask` com recall, dois pedidos simultâneos, `make test-eval`, `make test-rag`. Parecer desta VM: **BASELINE_BLOCKED** (Ollama inacessível, sem GPU; relatório `docs/benchmarks/baseline-blocked-d1371f0.json`). Nenhum modelo baixado, nenhum runtime instalado. Branch `cursor/benchmark-local-harness-9bc7`. |
+| **`main` remoto (base)** | `d1371f0468fc935f738aabd62bd39f5d4b2f760f`. |
+| **Validação local** | `make doctor` PASS; `make lint` OK; `make test` **1112 passed, 2 skipped**; `tests/test_bench_local.py` 19 passed. Harness executado sem Ollama: exit 2, `BASELINE_BLOCKED`. CI: consultar no SHA final do PR. |
 | **WIP / stash** | OID `1688e8117cc7669a54f95c9d38b479c82cdc2dfa` **não existe nesta VM** (`git stash list` vazio); nenhum comando de stash executado. Se existir em outra máquina, segue preservado lá. |
 | **Pendência real** | (1) Aceite do núcleo no PC Hub: smokes Ollama e OpenRouter do [checklist](#checklist-de-aceite-do-núcleo-consolidado), não executados nesta VM. (2) Lacunas de cobertura de `src/gateway` e `src/rag` (item A11 de [AUDIT-REPORT.md](docs/AUDIT-REPORT.md)), fora do núcleo. (3) Backlog P0 do [ROADMAP.md](ROADMAP.md) ("loop controlado", "contratos de tools") parece implementado em `src/agent_loop`, mas não foi conferido contra os critérios de aceite. (4) Decisão do dono sobre as recomendações de [LAYER_ADMISSION.md](docs/LAYER_ADMISSION.md#6-classificação-das-camadas-existentes) (congelar/arquivar). (5) Registro persistente de operações e integração no `ToolRegistry`, só junto da primeira tool mutável (ficha própria). (6) Avaliação: modo local real (mesmo conjunto contra Ollama no PC Hub, latência real) exige aprovação; classificar a nova frente `evals/` em LAYER_ADMISSION. |
-| **Próxima sugerida** | Smokes no PC Hub via agente aberto na própria máquina; ou canal local de aprovação na CLI para tools `manual`; ou Glass G1b; ou OpenCode O1 — todas exigem aprovação. |
+| **Próxima sugerida** | Rodar `python scripts/bench_local.py --out docs/benchmarks/baseline-pc-hub-<sha7>.json` no PC Hub e então decidir: comparar com oMLX 0.8.4 (exige autorização) ou otimizar o gargalo medido. Demais itens: smokes no PC Hub; canal local de aprovação na CLI; Glass G1b; OpenCode O1 — todas exigem aprovação. |
 
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 

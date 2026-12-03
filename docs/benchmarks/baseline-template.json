@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "generated_at": null,
+  "verdict": "BASELINE_BLOCKED",
+  "verdict_reason": "template: ainda não medido; rode scripts/bench_local.py no PC Hub",
+  "baseline": {
+    "sha": null,
+    "branch": null,
+    "dirty": null
+  },
+  "constraints": {
+    "cloud_mode": "local_only",
+    "ollama_base_url": "http://127.0.0.1:11434",
+    "model": "qwen2.5-coder:3b",
+    "embedding_model": "nomic-embed-text",
+    "installs_or_downloads": false
+  },
+  "environment": {
+    "os": null,
+    "python": null,
+    "cpu_count": null,
+    "gpu": null,
+    "ollama_version": null
+  },
+  "preconditions": {
+    "ok": null,
+    "detail": null
+  },
+  "scenarios": [
+    {
+      "scenario": "ask_curto",
+      "status": "not_run",
+      "runs": 0,
+      "median_total_ms": null,
+      "median_ttft_ms": null,
+      "median_tokens_per_sec": null,
+      "tokens_generated": null,
+      "model": "qwen2.5-coder:3b",
+      "context_tokens": null,
+      "notes": "template"
+    },
+    {
+      "scenario": "ask_com_contexto_vault",
+      "status": "not_run",
+      "runs": 0,
+      "median_total_ms": null,
+      "median_ttft_ms": null,
+      "median_tokens_per_sec": null,
+      "tokens_generated": null,
+      "model": "qwen2.5-coder:3b",
+      "context_tokens": null,
+      "notes": "template"
+    },
+    {
+      "scenario": "dois_pedidos_simultaneos",
+      "status": "not_run",
+      "runs": 0,
+      "median_total_ms": null,
+      "median_ttft_ms": null,
+      "median_tokens_per_sec": null,
+      "tokens_generated": null,
+      "model": "qwen2.5-coder:3b",
+      "context_tokens": null,
+      "notes": "template"
+    },
+    {
+      "scenario": "eval_hibrido",
+      "status": "not_run",
+      "runs": 0,
+      "median_total_ms": null,
+      "median_ttft_ms": null,
+      "median_tokens_per_sec": null,
+      "tokens_generated": null,
+      "model": "qwen2.5-coder:3b",
+      "context_tokens": null,
+      "notes": "template"
+    },
+    {
+      "scenario": "eval_rag",
+      "status": "not_run",
+      "runs": 0,
+      "median_total_ms": null,
+      "median_ttft_ms": null,
+      "median_tokens_per_sec": null,
+      "tokens_generated": null,
+      "model": "qwen2.5-coder:3b",
+      "context_tokens": null,
+      "notes": "template"
+    }
+  ]
+}
