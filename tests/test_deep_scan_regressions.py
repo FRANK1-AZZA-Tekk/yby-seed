@@ -208,7 +208,7 @@ def test_budget_utc_day_rollover_and_bool_rejection(
         if not a
         else (2026, 11, 25, 23, 0, 0, 2, 329, 0)
     ))
-    day_used, month_used = budget._token_usage()
+    day_used, month_used, _day_cost, _month_cost = budget._usage()
     assert day_used == 1000
     assert month_used == 1000
 
@@ -218,7 +218,7 @@ def test_budget_utc_day_rollover_and_bool_rejection(
         if not a
         else (2026, 11, 25, 23, 0, 0, 2, 329, 0)
     ))
-    day_used_next, month_used_next = budget._token_usage()
+    day_used_next, month_used_next, _day_cost_n, _month_cost_n = budget._usage()
     assert day_used_next == 0
     assert month_used_next == 1000
 

@@ -21,6 +21,7 @@ from src.engine.budget import (
     CloudBudget,
 )
 from src.engine.cache import ResponseCache
+from src.engine.cloud_pricing import estimate_cost_usd
 from src.engine.cloud_usage_log import (
     EVENT_BLOCKED_BUDGET,
     EVENT_BLOCKED_LOCAL_ONLY,
@@ -28,6 +29,7 @@ from src.engine.cloud_usage_log import (
     EVENT_CANCELLED,
     EVENT_COMPLETED,
     EVENT_CONFIRMED,
+    EVENT_EXCEPTION_GRANTED,
     EVENT_FAILED,
     EVENT_REQUESTED,
     CloudUsageLog,
@@ -388,7 +390,21 @@ class HybridEngine:
             self.cloud_log.append(event)
             return EngineReply("", "none", "", decision.reasons, evaluation.reason)
 
-        if evaluation.reason.startswith("Aviso:"):
+        if evaluation.exception_granted:
+            self.cloud_log.append(
+                {
+                    "timestamp": utc_timestamp(),
+                    "provider": provider_label,
+                    "model": model,
+                    "purpose": purpose,
+                    "input_tokens_estimate": input_est,
+                    "output_tokens_estimate": 0,
+                    "result": EVENT_EXCEPTION_GRANTED,
+                    "meta": {"exception": True},
+                }
+            )
+            self._budget_warn = evaluation.reason
+        elif evaluation.reason.startswith("Aviso:"):
             self._budget_warn = evaluation.reason
 
         self.cloud_log.append(
@@ -403,12 +419,42 @@ class HybridEngine:
             }
         )
 
-        needs_confirm = (
-            self.budget.require_confirm and not self._has_valid_cloud_confirmation()
+        est_cost = estimate_cost_usd(
+            provider=provider_label,
+            model=model,
+            input_tokens=input_est,
+            output_tokens=0,
+        )
+        needs_confirm = self.budget.should_confirm(
+            input_tokens=input_est,
+            estimated_cost_usd=est_cost,
+            purpose=purpose,
+            session_confirmed=self._has_valid_cloud_confirmation(),
+            evaluation=evaluation,
         )
         if needs_confirm:
+            if not self.has_tty_fn() and not self.budget.allow_no_tty:
+                self.cloud_log.append(
+                    {
+                        "timestamp": utc_timestamp(),
+                        "provider": provider_label,
+                        "model": model,
+                        "purpose": purpose,
+                        "input_tokens_estimate": input_est,
+                        "output_tokens_estimate": 0,
+                        "result": EVENT_BLOCKED_NO_TTY,
+                    }
+                )
+                return EngineReply(
+                    "",
+                    "none",
+                    "",
+                    decision.reasons,
+                    "Confirmação de nuvem exige TTY (stdin/stdout interativo).",
+                )
             question = (
-                "Este pedido pode usar nuvem (tokens/custo). Confirmar? [s/n]"
+                f"Nuvem {provider_label}/{model} ({purpose}): "
+                f"~{input_est} tokens in, ~${est_cost:.4f}. Confirmar? [s/n]"
             )
             if not self.confirm_fn(question):
                 self.cloud_log.append(
@@ -677,6 +723,12 @@ class HybridEngine:
             raise exc
 
         output_est = CloudUsageLog.estimate_tokens(result.text)
+        cost = estimate_cost_usd(
+            provider=result.via,
+            model=result.model,
+            input_tokens=input_est,
+            output_tokens=output_est,
+        )
         self.cloud_log.append(
             _cloud_completed_event(
                 provider=result.via,
@@ -684,6 +736,7 @@ class HybridEngine:
                 purpose=purpose,
                 input_est=input_est,
                 output_est=output_est,
+                estimated_cost_usd=cost,
                 result=result,
             )
         )
@@ -698,6 +751,7 @@ def _cloud_completed_event(
     purpose: str,
     input_est: int,
     output_est: int,
+    estimated_cost_usd: float,
     result: CloudResult,
 ) -> dict[str, object]:
     """Monta cloud_completed com estimativas obrigatórias e tokens reportados opcionais."""
@@ -709,6 +763,7 @@ def _cloud_completed_event(
         "purpose": purpose,
         "input_tokens_estimate": input_est,
         "output_tokens_estimate": output_est,
+        "estimated_cost_usd": estimated_cost_usd,
         "result": EVENT_COMPLETED,
     }
     if result.input_tokens_reported is not None:
