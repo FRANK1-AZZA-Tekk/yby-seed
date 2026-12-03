@@ -1,6 +1,6 @@
 # Notas por pilar — YBY SEED (v1)
 
-Snapshot de análise em **2026-11-11** (owner Alisson). Base: `main` + PRs abertos. Decisões vigentes: [DECISIONS.md](../DECISIONS.md) (D1–D11).
+Snapshot de análise em **2026-11-11** (owner Alisson), com **frescor de status em 2026-03-26** na triagem Function over Form. Decisões vigentes: [DECISIONS.md](../DECISIONS.md) (D1–D15).
 
 ## Readiness geral
 
@@ -15,11 +15,11 @@ Ordem sugerida a partir daqui: **(1)** mergear [#37](https://github.com/FRANK1-A
 
 ### Não fazer
 
-- Mergear [#35](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/35) (absorção YBY / yby-core / FRANK) — conflita com D7 clarificado.
+- Reabrir absorção cross-repo no seed — conflita com D7 (PR [#35](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/35) **fechado** sem merge).
 - Programar features YBY em forks (`langgraph`, `llama.cpp`, …).
 - Trazer modelos **7B** (D4 / GTX 1650 4 GB).
 - Tratar `src/agents`, `src/rag`, `src/gateway` como caminho do `ask`.
-- Confiar em [#28](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/28) (conflitos; trabalho já supersedido em `main`).
+- Confiar em [#28](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/28) (**fechado** sem merge; restos em #100–#102).
 - Docker no núcleo (D5); UI / MQTT / LangGraph no v1 imediato.
 
 ### PRs (status observado)
@@ -27,9 +27,11 @@ Ordem sugerida a partir daqui: **(1)** mergear [#37](https://github.com/FRANK1-A
 | PR | Estado | Nota |
 |---|---|---|
 | [#36](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/36) Voice | **MERGED** | Whisper + Piper em `main` |
-| [#37](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/37) docs org | **OPEN** | mapa/DEV/checklist; mergear |
-| [#35](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/35) consolidação | **OPEN** | **não mergear** |
-| [#28](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/28) recovery | **OPEN / CONFLICTING** | ignorar / fechar |
+| [#37](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/37) docs org | histórico | verificar se já merged na main |
+| [#35](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/35) consolidação | **CLOSED** | fechado sem merge (D7) |
+| [#28](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/28) recovery | **CLOSED** | fechado sem merge |
+| [#190](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/190) limpeza estrutural | **MERGED** | archive/historical + índices |
+| [#191](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/191) rules canônicas | **OPEN** | `yby-seed.mdc` — mergear antes deste doc se ainda aberto |
 
 ---
 
@@ -49,7 +51,7 @@ Ordem sugerida a partir daqui: **(1)** mergear [#37](https://github.com/FRANK1-A
 2. Manter Purpose como âncora: qualquer feature nova passa no teste “serve o hub no servidor de casa?”.
 3. Não reabrir mobile/ESP no seed.
 
-**Deps:** nenhuma de código; guia D1–D11.
+**Deps:** nenhuma de código; guia D1–D15.
 
 ---
 
@@ -162,7 +164,7 @@ Ordem sugerida a partir daqui: **(1)** mergear [#37](https://github.com/FRANK1-A
 
 **Estado:** não iniciado (decisão feita; deploy não).
 
-**Evidência:** D9; hardware em `HARDWARE_SPEC.md` (Ryzen 5 / 16 GB / GTX 1650); `docs/PC_DEPLOYMENT.md` é guia histórico/Docker-heavy — **não** é o caminho lean do núcleo (D5).
+**Evidência:** D9; hardware em `HARDWARE_SPEC.md` (Ryzen 5 / 16 GB / GTX 1650); `docs/archive/historical/PC_DEPLOYMENT.md` é guia histórico/Docker-heavy — **não** é o caminho lean do núcleo (D5).
 
 **Funciona:** nada de serviço/systemd/boot no repo ainda; núcleo roda como CLI.
 
@@ -194,4 +196,4 @@ Ordem sugerida a partir daqui: **(1)** mergear [#37](https://github.com/FRANK1-A
 
 - Smoke real no hardware do dono (Ollama GPU, mic, Piper, Syncthing) **não** foi executado nesta análise — só leitura de código/docs/PRs.
 - Conteúdo exato do [#37](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/37) após rebase com Voice: ROADMAP do branch docs ainda podia dizer Voice “aberto”; em `main` Voice já está merged.
-- D7 em `main` lista inventário separado, mas a frase anti-absorção explícita está no [#37](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/37) — tratar como vigente pela intenção do owner.
+- D7 em `main` e o fechamento de [#35](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/35) confirmam anti-absorção; rules canônicas em [#191](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/191).
