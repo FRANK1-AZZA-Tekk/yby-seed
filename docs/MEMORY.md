@@ -2,6 +2,8 @@
 
 A memória do YBY é uma pasta de notas Markdown, no formato de um vault Obsidian.
 
+- Template estrutural do cofre (O1): [yby-vault-template/](yby-vault-template/).
+- Indexação semântica híbrida do vault (O2, fora do `ask`): `src/yby/obsidian_rag/` — parser Obsidian + store em memória por padrão; PostgreSQL/`pgvector` só com `YBY_PGVECTOR_DSN` ou `YBY_DATABASE_URL` e extra opcional `mesh`. Ver testes em `tests/yby/test_obsidian_rag.py`.
 - `YBY_VAULT_PATH` aponta para essa pasta.
 - `python yby.py note "titulo" "texto"` grava a nota.
 - `python yby.py recall "consulta"` busca por palavra-chave no índice local (`.yby/index.json`).
