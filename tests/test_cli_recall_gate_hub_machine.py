@@ -156,35 +156,37 @@ def test_gate_comando_permitido_retorna_run(_sem_execucao: list[Any]) -> None:
     assert _sem_execucao == []
 
 
-def test_gate_comando_sensivel_retorna_ask_e_pede_confirmacao(
+def test_gate_comando_sensivel_retorna_ask_sem_prompt(
     _sem_execucao: list[Any],
 ) -> None:
-    result = CliRunner().invoke(cli, ["gate", "git", "commit", "-m", "x"], input="s\n")
+    """`gate` só classifica: ask sai 0 sem pedir s/n e sem executar."""
+
+    result = CliRunner().invoke(cli, ["gate", "git", "commit", "-m", "x"])
 
     assert result.exit_code == 0
     assert result.output.startswith("ask:")
-    assert "Executar `git commit -m x`? [s/n]" in result.output
-    assert "Não executado." not in result.output
+    assert "[s/n]" not in result.output
+    assert "Executar" not in result.output
     assert _sem_execucao == []
 
 
-def test_gate_ask_com_confirmacao_negativa_sai_com_erro_sem_executar(
+def test_gate_ask_nao_pede_confirmacao_e_sai_ok(
     _sem_execucao: list[Any],
 ) -> None:
     result = CliRunner().invoke(cli, ["gate", "rm", "arquivo.txt"], input="n\n")
 
-    assert result.exit_code == 1
+    assert result.exit_code == 0
     assert result.output.startswith("ask:")
-    assert "[s/n]" in result.output
-    assert "Não executado." in result.output
+    assert "[s/n]" not in result.output
+    assert "Não executado." not in result.output
     assert _sem_execucao == []
 
 
-def test_gate_ask_sem_resposta_nao_aprova(_sem_execucao: list[Any]) -> None:
+def test_gate_ask_sem_stdin_ainda_classifica(_sem_execucao: list[Any]) -> None:
     result = CliRunner().invoke(cli, ["gate", "rm", "arquivo.txt"], input="")
 
-    assert result.exit_code != 0
-    assert "Não executado." not in result.output
+    assert result.exit_code == 0
+    assert result.output.startswith("ask:")
     assert _sem_execucao == []
 
 
