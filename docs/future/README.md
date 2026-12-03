@@ -11,8 +11,9 @@
 | [PLANO_ECOSISTEMA_WEARABLE.md](PLANO_ECOSISTEMA_WEARABLE.md) | Arquitetura hub↔watch, gateway, rede, OSS, execução |
 | [SCAN_TWATCH_S3_PLUS.md](SCAN_TWATCH_S3_PLUS.md) | Scan Plus: classificação, gargalos, sprints (2026-11-19) |
 | [BENCHMARK_OSS_LOCAL_FIRST.md](BENCHMARK_OSS_LOCAL_FIRST.md) | Benchmark MIT/Apache/BSD: MQTT, ESP32, edge AI — padrões e anti-patterns (D7) |
+| [ESTRATEGIA_YBY_ZERO.md](ESTRATEGIA_YBY_ZERO.md) | Estratégia mestre hub→Plus: riscos, navegação ≤5, W0–W6, perguntas ao dono |
 | [METRICAS_OBSERVABILIDADE.md](METRICAS_OBSERVABILIDADE.md) | Catálogo de métricas (PC + futuro) |
-| [FICHA_INVESTIGACAO.md](FICHA_INVESTIGACAO.md) | Template rigoroso (fato vs hipótese) |
+| [FICHA_INVESTIGACAO.md](FICHA_INVESTIGACAO.md) | Template rigoroso (fato vs hipótese); bloco YBY-WATCH-001 |
 | [MOBILE_FUTURE.md](MOBILE_FUTURE.md) | Android / Termux (histórico-planejamento) |
 
 ## Fases (resumo)
