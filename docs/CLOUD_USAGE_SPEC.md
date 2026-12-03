@@ -16,6 +16,7 @@
 | **S1** | `cloud_usage_db.py` + import JSONL | **Feito** (façade append → SQLite + mirror JSONL) |
 | **S2** | Daily budget + custo + exception | **Feito** (tokens + USD + exception 1-shot + tabela preços) |
 | **S3** | Wire hybrid com registry status | **Feito** (budget primary SQLite; fallback JSONL; hybrid já escrevia via S1) |
+| **S3+WAL** | Stamp do teto inclui `*.sqlite3-wal` | **Em PR** (`CloudBudget._usage_source_stamp`) — sem isso o cache ignora commits em WAL |
 | **S4** | Sanitizer/authz gated antes do egress | Parcial (sanitizer no hybrid; authz vault aberto) |
 | **S5** | Dual-write off default / doctor / retenção | Aberto (mirror ainda default=1 na migração) |
 
