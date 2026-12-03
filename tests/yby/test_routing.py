@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 import yaml
 
+from src.engine.budget import CloudBudget
 from src.engine.cloud_usage_log import CloudUsageLog
 from src.yby.routing import (
     CognitiveRouter,
@@ -263,6 +264,45 @@ async def test_router_cloud_logs_metadata_only_and_failover_offline(tmp_path: Pa
     )
     assert resp_offgrid.tier == "yby-code"
     assert all(tier != "yby-cloud-frontier" for tier, _ in offgrid_backend.calls)
+
+
+@pytest.mark.asyncio
+async def test_router_cloud_budget_teto_faz_failover_local(tmp_path: Path) -> None:
+    """S3: CognitiveRouter respeita CloudBudget (teto) e cai para yby-code."""
+
+    log_path = tmp_path / "cloud_usage.jsonl"
+    budget = CloudBudget(
+        cloud_mode="ask",
+        log_path=log_path,
+        daily_token_limit=0,
+        warn_daily_token_limit=0,
+        monthly_token_limit=200_000,
+        warn_token_limit=150_000,
+        require_confirm=False,
+        allow_no_tty=True,
+    )
+    backend = FakeLLMBackend(
+        responses={
+            "yby-cloud-frontier": "nao-deve",
+            "yby-code": "local-apos-teto",
+        }
+    )
+    router = CognitiveRouter(
+        backend=backend,
+        cloud_log=CloudUsageLog(log_path),
+        budget=budget,
+    )
+    resp = await router.route(
+        RouteRequest(
+            prompt="Pesquisa web arquitetura distribuida",
+            sensitivity="public",
+            requires_web=True,
+        )
+    )
+    assert resp.tier == "yby-code"
+    assert resp.text == "local-apos-teto"
+    assert all(tier != "yby-cloud-frontier" for tier, _ in backend.calls)
+    assert "yby-cloud-frontier" in resp.metadata.attempted_tiers
 
 
 @pytest.mark.asyncio
