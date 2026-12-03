@@ -25,6 +25,12 @@ mesh = [
     "psycopg[binary]>=3.2.0",
     "pgvector>=0.3.0",
 ]
+research = [
+    "trafilatura>=1.12.0",
+    "redis>=5.0.0",
+    "psycopg[binary]>=3.2.0",
+    "pgvector>=0.3.0",
+]
 rea = [
     "bleak>=0.22.0",
     "esptool>=4.7.0",
