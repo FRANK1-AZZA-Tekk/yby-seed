@@ -21,6 +21,7 @@ Comandos:
     agent   - Loop de agente P0 (opt-in; não altera o ask)
     machine - Spec-First: prompt → YBYSpec → PWA offline (HTML/CSS/JS)
     evo     - Observabilidade local v0.1 (relatórios; sem aplicar código)
+    cloud   - FinOps local (report / prune; S5 / #42)
 """
 
 import asyncio
@@ -38,6 +39,7 @@ from src.actions.runner import DEFAULT_TIMEOUT, run_command
 from src.agent_loop.loop import ControlledAgentLoop
 from src.agent_loop.planner import OllamaJsonPlanner, ScriptedPlanner
 from src.agent_loop.tools import ApprovalRequest, vault_registry_or_skip
+from src.engine.cloud_cli import cloud_cli
 from src.engine.config import EngineConfig, EngineConfigError
 from src.engine.hybrid import HybridEngine, engine_from_env, route_decision_from_config
 from src.engine.providers import OllamaProvider
@@ -77,6 +79,7 @@ def cli():
 
 
 cli.add_command(evo_cli)
+cli.add_command(cloud_cli)
 
 
 @cli.command(

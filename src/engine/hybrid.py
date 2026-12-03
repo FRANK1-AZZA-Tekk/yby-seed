@@ -21,8 +21,9 @@ from src.engine.budget import (
     CloudBudget,
 )
 from src.engine.cache import ResponseCache
-from src.engine.cloud_pricing import estimate_cost_usd
+from src.engine.cloud_pricing import estimate_cost
 from src.engine.cloud_usage_log import (
+    EVENT_BLOCKED_AUTHZ,
     EVENT_BLOCKED_BUDGET,
     EVENT_BLOCKED_LOCAL_ONLY,
     EVENT_BLOCKED_NO_TTY,
@@ -47,6 +48,7 @@ from src.engine.providers import (
     TextProvider,
 )
 from src.engine.routing import RouteDecision, decide_route
+from src.security.cloud_authz import CODE_BLOCKED_AUTHZ, check_cloud_prompt
 from src.security.cloud_sanitizer import SanitizeResult, sanitize_for_cloud
 
 SYSTEM_PROMPT = (
@@ -371,13 +373,30 @@ class HybridEngine:
         purpose: str,
         provider_label: str = "openrouter",
     ) -> EngineReply | None:
+        model = self.config.cloud_model
+        input_est = CloudUsageLog.estimate_tokens(prompt)
+        self._budget_warn = None
+
+        # §6.1 passo 3: authz vault antes de budget/confirm/HTTP.
+        authz = check_cloud_prompt(prompt)
+        if not authz.allowed:
+            self.cloud_log.append(
+                {
+                    "timestamp": utc_timestamp(),
+                    "provider": provider_label,
+                    "model": model,
+                    "purpose": purpose,
+                    "input_tokens_estimate": input_est,
+                    "output_tokens_estimate": 0,
+                    "result": EVENT_BLOCKED_AUTHZ,
+                }
+            )
+            return EngineReply("", "none", "", decision.reasons, authz.reason)
+
         evaluation = self.budget.evaluate(
             requires_confirmation=True,
             has_tty=self.has_tty_fn(),
         )
-        model = self.config.cloud_model
-        input_est = CloudUsageLog.estimate_tokens(prompt)
-        self._budget_warn = None
 
         if not evaluation.allowed:
             event = {
@@ -421,7 +440,7 @@ class HybridEngine:
             }
         )
 
-        est_cost = estimate_cost_usd(
+        est = estimate_cost(
             provider=provider_label,
             model=model,
             input_tokens=input_est,
@@ -429,7 +448,7 @@ class HybridEngine:
         )
         needs_confirm = self.budget.should_confirm(
             input_tokens=input_est,
-            estimated_cost_usd=est_cost,
+            estimated_cost_usd=est.usd,
             purpose=purpose,
             session_confirmed=self._has_valid_cloud_confirmation(),
             evaluation=evaluation,
@@ -454,9 +473,15 @@ class HybridEngine:
                     decision.reasons,
                     "Confirmação de nuvem exige TTY (stdin/stdout interativo).",
                 )
+            cost_label = (
+                f"~${est.usd:.4f}"
+                if est.basis != "unknown_conservative"
+                else f"tarifa desconhecida (teto local ~${est.usd:.4f})"
+            )
             question = (
                 f"Nuvem {provider_label}/{model} ({purpose}): "
-                f"~{input_est} tokens in, ~${est_cost:.4f}. Confirmar? [s/n]"
+                f"~{input_est} tokens in (estimados), {cost_label}. "
+                f"Confirmar? [s/n] (SEED ≠ fatura do provedor)"
             )
             if not self.confirm_fn(question):
                 self.cloud_log.append(
@@ -669,11 +694,28 @@ class HybridEngine:
         purpose: str,
         prepared_outbound: str | None = None,
     ) -> CloudResult:
+        # Authz defensivo antes de cache/HTTP (T10 / §6.1).
+        authz = check_cloud_prompt(prompt)
+        provider_label = "openrouter"
+        cache_model = self.config.cloud_model
+        if not authz.allowed:
+            self.cloud_log.append(
+                {
+                    "timestamp": utc_timestamp(),
+                    "provider": provider_label,
+                    "model": cache_model,
+                    "purpose": purpose,
+                    "input_tokens_estimate": CloudUsageLog.estimate_tokens(prompt),
+                    "output_tokens_estimate": 0,
+                    "result": EVENT_BLOCKED_AUTHZ,
+                }
+            )
+            raise ProviderError(authz.reason or "blocked_authz")
+
         if prepared_outbound is None:
             outbound, _stats = self._prepare_cloud_prompt(prompt)
         else:
             outbound = prepared_outbound
-        cache_model = self.config.cloud_model
         key = self.cache.make_key(
             outbound,
             model=cache_model,
@@ -682,7 +724,6 @@ class HybridEngine:
         )
         cached = None if prepared_outbound is not None else self.cache.get(key)
         input_est = CloudUsageLog.estimate_tokens(outbound)
-        provider_label = "openrouter"
 
         if cached is not None:
             return CloudResult(cached, cache_model, "cache")
@@ -725,7 +766,7 @@ class HybridEngine:
             raise exc
 
         output_est = CloudUsageLog.estimate_tokens(result.text)
-        cost = estimate_cost_usd(
+        cost = estimate_cost(
             provider=result.via,
             model=result.model,
             input_tokens=input_est,
@@ -738,7 +779,8 @@ class HybridEngine:
                 purpose=purpose,
                 input_est=input_est,
                 output_est=output_est,
-                estimated_cost_usd=cost,
+                estimated_cost_usd=cost.usd,
+                cost_basis=cost.basis,
                 result=result,
             )
         )
@@ -755,6 +797,7 @@ def _cloud_completed_event(
     output_est: int,
     estimated_cost_usd: float,
     result: CloudResult,
+    cost_basis: str | None = None,
 ) -> dict[str, object]:
     """Monta cloud_completed com estimativas obrigatórias e tokens reportados opcionais."""
 
@@ -768,6 +811,11 @@ def _cloud_completed_event(
         "estimated_cost_usd": estimated_cost_usd,
         "result": EVENT_COMPLETED,
     }
+    if cost_basis is not None:
+        event["meta"] = {
+            "token_basis": "estimated",
+            "cost_basis": cost_basis,
+        }
     if result.input_tokens_reported is not None:
         event["input_tokens_reported"] = result.input_tokens_reported
     if result.output_tokens_reported is not None:
@@ -782,6 +830,8 @@ def _blocked_event(code: str) -> str:
         return EVENT_BLOCKED_BUDGET
     if code == CODE_BLOCKED_NO_TTY:
         return EVENT_BLOCKED_NO_TTY
+    if code == CODE_BLOCKED_AUTHZ:
+        return EVENT_BLOCKED_AUTHZ
     return EVENT_BLOCKED_BUDGET
 
 
