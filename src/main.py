@@ -22,6 +22,10 @@ Comandos:
     machine - Spec-First: prompt → YBYSpec → PWA offline (HTML/CSS/JS)
     evo     - Observabilidade local v0.1 (relatórios; sem aplicar código)
     cloud   - FinOps local (report / prune; S5 / #42)
+    assist  - Sessão PT-BR para tools cadastradas do PC (sem nuvem)
+    reminders - Entrega de lembretes (once; sem sessão)
+    painel  - Painel local de consulta (somente leitura, loopback)
+    sentinel - Sentinela local (coletar → avaliar → notificar)
 """
 
 import asyncio
@@ -39,6 +43,8 @@ from src.actions.runner import DEFAULT_TIMEOUT, run_command
 from src.agent_loop.loop import ControlledAgentLoop
 from src.agent_loop.planner import OllamaJsonPlanner, ScriptedPlanner
 from src.agent_loop.tools import ApprovalRequest, vault_registry_or_skip
+from src.assist.cli import assist_cli
+from src.assist.reminders_cli import reminders_cli
 from src.engine.cloud_cli import cloud_cli
 from src.engine.config import EngineConfig, EngineConfigError
 from src.engine.hybrid import HybridEngine, engine_from_env, route_decision_from_config
@@ -47,8 +53,10 @@ from src.engine.routing import route_display_reasons
 from src.evo.cli import evo_cli
 from src.memory.auto_note import VOICE_SAVED_CONFIRMATION, maybe_save_auto_note
 from src.memory.vault import VaultError, vault_from_env
+from src.painel.cli import painel_cmd
 from src.platform.hub import main as hub_main
 from src.safety.policy import decide, default_policy_path, load_policy
+from src.sentinel.cli import sentinel_cli
 from src.voice.config import VoiceConfig, voice_config_from_env
 from src.voice.session import VoiceError, listen_once
 from src.voice.tts import TtsError, speak
@@ -80,6 +88,10 @@ def cli():
 
 cli.add_command(evo_cli)
 cli.add_command(cloud_cli)
+cli.add_command(assist_cli)
+cli.add_command(reminders_cli)
+cli.add_command(painel_cmd)
+cli.add_command(sentinel_cli)
 
 
 @cli.command(
