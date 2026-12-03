@@ -1,16 +1,24 @@
 # YBY SEED
 
-## Ecossistema YBY (canônicos)
+## Ecossistema YBY
 
-| Repo | Papel |
+SEED executa local; Core orquestra stack/HITL; Watch é cliente fino;
+YBY documenta o produto; o resto é arquivo.
+
+| Tipo | Fonte canônica |
 |---|---|
-| [YBY](https://github.com/FRANK1-AZZA-Tekk/YBY) | Produto / ADRs de fronteira |
-| [yby-core](https://github.com/FRANK1-AZZA-Tekk/yby-core) | Orquestrador + **Compose canônico** |
-| **yby-seed** (este) | CLI, safety, vault, voz local, skills |
-| [yby-watch](https://github.com/FRANK1-AZZA-Tekk/yby-watch) | Firmware wearable |
-| [yby-seed-local](https://github.com/FRANK1-AZZA-Tekk/yby-seed-local) | Benchmarks (evidência; Compose local deprecated) |
+| Visão / roadmap macro | YBY |
+| ADRs de fronteira (produto) | YBY/docs/adr/ |
+| ADRs de stack / Compose / Mem0 | yby-core/docs/adr/ |
+| Runtime / skills / voz / safety | yby-seed |
+| Orquestração / HITL / integração | yby-core |
+| Firmware | yby-watch |
+| Benchmarks | yby-seed-local |
+| Histórico | docs/historical/ do dono |
+| Decisões runtime D1–D15 | yby-seed/DECISIONS.md |
 
-SEED executa local; Core orquestra stack/HITL; Watch é cliente fino; YBY documenta o produto. Ver [docs/REPOS.md](docs/REPOS.md). Telemetria default off. [docs/PRIVACY.md](docs/PRIVACY.md).
+`yby ask` **não chama o Core hoje** (integração futura só por API/processo). Escopo de consolidação: **D7** em [DECISIONS.md](DECISIONS.md). Mapa técnico: [docs/REPOS.md](docs/REPOS.md). Privacidade: [docs/PRIVACY.md](docs/PRIVACY.md).
+
 
 [![CI](https://github.com/FRANK1-AZZA-Tekk/yby-seed/actions/workflows/ci.yml/badge.svg)](https://github.com/FRANK1-AZZA-Tekk/yby-seed/actions/workflows/ci.yml)
 
