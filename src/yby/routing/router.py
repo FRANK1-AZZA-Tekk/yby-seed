@@ -187,6 +187,9 @@ class OpenAICompatibleBackend:
         messages.append({"role": "user", "content": prompt})
 
         payload: dict[str, Any] = {"model": model, "messages": messages}
+        # Backends Ollama: keep_alive curto evita 3B+7B residentes juntos na 1650.
+        if "yby-cloud" not in str(tier):
+            payload["keep_alive"] = "2m"
         try:
             if self._external_client is not None:
                 resp = await self._external_client.post(url, json=payload, headers=headers)

@@ -48,7 +48,12 @@ class OllamaEmbeddingProvider:
         if not clean:
             return None
         url = f"{self.ollama_host}/api/embeddings"
-        payload = {"model": self.model, "prompt": clean}
+        payload = {
+            "model": self.model,
+            "prompt": clean,
+            "keep_alive": "0",
+            "options": {"num_gpu": 0},
+        }
         try:
             if self._external_client is not None:
                 resp = await self._external_client.post(url, json=payload)
