@@ -113,6 +113,8 @@ def tool_files_find(
             data={"hits": [], "need_choice": False},
             narration=f"Não encontrei arquivos com '{query}' nas pastas permitidas.",
         )
+    # Ordem estável para "o primeiro/segundo" (os.walk não garante lexicográfico).
+    hits.sort(key=lambda h: (h.get("name", "").casefold(), h.get("path", "")))
     need_choice = len(hits) > 1
     narration = (
         f"Encontrei {len(hits)} candidato(s). Digite 'o primeiro', 'o segundo', … "
