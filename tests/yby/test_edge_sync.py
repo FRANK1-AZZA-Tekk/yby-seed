@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from src.yby.app import create_mesh_app
 from src.yby.audio import AsyncVoicePipeline, InMemoryMqttBus
@@ -370,3 +371,35 @@ def test_edge_sync_fastapi_auth_idempotency_and_mesh_app(tmp_path: Path) -> None
     turn_resp = client.post("/audio/turn", headers=headers)
     assert turn_resp.status_code == 202
     assert turn_resp.json()["status"] == "accepted"
+
+
+def test_edge_event_topic_allowlist_rejects_unsafe_mqtt_topics() -> None:
+    """S2: tópicos fora de yby/ ou com wildcards/path escape são rejeitados."""
+
+    EdgeEvent(
+        event_id="ok-1",
+        device_id="twatch",
+        topic="yby/nodes/twatch/telemetry",
+        payload={},
+    )
+    with pytest.raises(ValidationError):
+        EdgeEvent(
+            event_id="bad-sys",
+            device_id="twatch",
+            topic="$SYS/broker/clients/total",
+            payload={},
+        )
+    with pytest.raises(ValidationError):
+        EdgeEvent(
+            event_id="bad-wild",
+            device_id="twatch",
+            topic="yby/#",
+            payload={},
+        )
+    with pytest.raises(ValidationError):
+        EdgeEvent(
+            event_id="bad-dotdot",
+            device_id="twatch",
+            topic="yby/../cmd",
+            payload={},
+        )
