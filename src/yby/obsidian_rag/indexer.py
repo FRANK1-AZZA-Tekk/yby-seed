@@ -44,7 +44,11 @@ class ReindexReport(BaseModel):
 
 
 def _should_skip(path: Path, root: Path) -> bool:
-    rel_parts = path.resolve().relative_to(root.resolve()).parts
+    try:
+        rel_parts = path.resolve().relative_to(root.resolve()).parts
+    except ValueError:
+        # Symlink ou path resolvido fora do cofre: ignora em vez de abortar o reindex.
+        return True
     return any(part in _IGNORED_DIRS for part in rel_parts)
 
 
@@ -115,7 +119,11 @@ class ObsidianVaultIndexer:
         for md_path in sorted(root.rglob("*.md")):
             if not md_path.is_file() or _should_skip(md_path, root):
                 continue
-            rel_path = md_path.resolve().relative_to(root).as_posix()
+            try:
+                rel_path = md_path.resolve().relative_to(root).as_posix()
+            except ValueError:
+                files_skipped += 1
+                continue
             seen_paths.add(rel_path)
             files_scanned += 1
 

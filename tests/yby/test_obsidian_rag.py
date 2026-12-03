@@ -267,6 +267,30 @@ async def test_incremental_reindex_and_hybrid_search_memory_store(tmp_path: Path
 
 
 @pytest.mark.asyncio
+async def test_reindex_skips_symlink_escaping_vault(tmp_path: Path) -> None:
+    """Symlink para .md fora do cofre não aborta o reindex (C2)."""
+
+    vault = tmp_path / "vault"
+    outside = tmp_path / "outside"
+    vault.mkdir()
+    outside.mkdir()
+    (vault / "ok.md").write_text("# Dentro\n\nNota local.\n", encoding="utf-8")
+    (outside / "evil.md").write_text("# Fora\n\nNão indexar.\n", encoding="utf-8")
+    (vault / "escape.md").symlink_to(outside / "evil.md")
+
+    indexer = ObsidianVaultIndexer(store=InMemoryObsidianStore())
+    report = await indexer.reindex_vault(vault)
+
+    assert report.files_scanned == 1
+    assert report.files_indexed == 1
+    assert report.total_chunks >= 1
+    hits = await indexer.search("Dentro nota local", limit=3)
+    assert hits
+    assert all(h.source_path == "ok.md" for h in hits)
+    assert all("evil" not in h.content.lower() for h in hits)
+
+
+@pytest.mark.asyncio
 async def test_pgvector_obsidian_store_sql_and_hybrid_search() -> None:
     rows: dict[str, dict[str, Any]] = {}
     executed: list[str] = []
