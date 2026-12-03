@@ -1,4 +1,7 @@
-"""Schemas Pydantic do Módulo B (estado de áudio e contratos MQTT do T-Watch)."""
+"""Schemas Pydantic do Módulo B (áudio) e contratos MQTT do Watch (D16 / W0).
+
+Firmware do T-Watch vive em yby-watch — ver docs/WATCH_CONTRACTS.md.
+"""
 
 from __future__ import annotations
 

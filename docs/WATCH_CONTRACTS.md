@@ -1,0 +1,76 @@
+# Contratos Watch — Módulo C (T-Watch S3 Plus)
+
+> **Status:** W0 = contratos + docs no `yby-seed`. Firmware, LVGL, PMU e flash ficam no [yby-watch](https://github.com/FRANK1-AZZA-Tekk/yby-watch).  
+> Código do contrato: [`src/yby/audio/schemas.py`](../src/yby/audio/schemas.py).  
+> Decisão: **D16** (adendo a D15). Princípio: Watch = cliente fino; PC Hub = cérebro.
+
+Este documento é a especificação canônica dos **contratos hub-side**. Não autoriza árvore `firmware/` neste repositório.
+
+---
+
+## 1. Fronteira
+
+| Camada | Onde |
+|---|---|
+| Schemas MQTT / Pydantic | `yby-seed` (`src/yby/audio/schemas.py`) |
+| Ponte hub (`TWatchBridge`, HIL) | fatias futuras W1–W3 no `yby-seed` |
+| Firmware ESP-IDF / LVGL / energia / háptico | **só** `yby-watch` |
+| Flash / backup USB | W2 (scripts apontando ao `yby-watch`) + HITL |
+
+```text
+[T-Watch — yby-watch]                 [PC Hub — yby-seed]
+  UI / PMU / háptico / Wi-Fi MQTT ──▶  schemas + (futuro) TWatchBridge
+  atalho texto (2C), telemetria        CognitiveRouter + PrivacyGate
+  display_text / haptic_pulse   ◀────  TWatchCommand
+```
+
+---
+
+## 2. Tópicos MQTT (QoS 1)
+
+| Tópico | Constante | Direção | Payload |
+|---|---|---|---|
+| `yby/audio/state` | `TOPIC_AUDIO_STATE` | Hub → Watch (retain) | `AudioStateEvent` |
+| `yby/nodes/twatch/cmd` | `TOPIC_TWATCH_CMD` | Hub → Watch | `TWatchCommand` |
+| `yby/nodes/twatch/telemetry` | `TOPIC_TWATCH_TELEMETRY` | Watch → Hub | `TWatchTelemetry` |
+| `yby/nodes/twatch/voice` | `TOPIC_TWATCH_VOICE` | Watch → Hub | `TWatchVoiceEnvelope` |
+
+---
+
+## 3. Escolhas arquiteturais (1A–6A)
+
+- **1A:** Wi-Fi STA + MQTT; broker primário PC Hub (`1883`); failover Xiaomi 12 opcional; BLE off no device.
+- **2C:** sem mic/amp no pulso no MVP; atalhos com `transcript`, `audio_b64=null`, `sensitivity="private"`.
+- **3A:** UI LVGL (3 telas) no `yby-watch`; paleta `#0D0D0D` / `#F5F5F2` / `#00FF66`.
+- **4A:** energia `AXP2101` (light/deep sleep) no `yby-watch`.
+- **5A:** háptico `DRV2605` no `yby-watch`; hub dispara via `command="haptic_pulse"`.
+- **6A:** backup/flash com HITL; path de firmware = repo `yby-watch`, não `yby-seed/firmware/`.
+
+---
+
+## 4. Contratos Pydantic (resumo)
+
+### `AudioStateEvent`
+
+`state ∈ {listening, thinking, speaking, idle}`; `source_node` padrão `desktop-yby`.
+
+### `TWatchTelemetry`
+
+`device_id`, `battery_pct` 0–100, `charging`, `wifi_rssi` opcional, `state`, `timestamp`.
+
+### `TWatchCommand`
+
+`command ∈ {display_text, haptic_pulse, set_state, ping}`; `text` ≤ 160; `accent_color ∈ {#00FF66, #F5F5F2, #0D0D0D}`.
+
+### `TWatchVoiceEnvelope`
+
+Sempre `sensitivity="private"`. MVP: `transcript` preenchido, `audio_b64=null`.
+
+---
+
+## 5. Fora de escopo (W0)
+
+- Implementação de `TWatchBridge`, CLI USB, HIL QA (W1–W3).
+- Qualquer código C/C++/PlatformIO/ESP-IDF neste repo.
+- Compose / Docker / Archive / delete de branches.
+- Merge do monólito #150.
