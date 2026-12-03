@@ -46,7 +46,8 @@ def create_cockpit_router(
     router = APIRouter(prefix="/api/v1/cockpit", tags=["cockpit", "phonebox"])
 
     @router.get("/status", response_model=CockpitStatusResponse)
-    async def cockpit_status() -> CockpitStatusResponse:
+    async def cockpit_status(request: Request) -> CockpitStatusResponse:
+        _check_optional_token(request, _resolve_cockpit_token(expected_token))
         return await service.get_status()
 
     @router.post("/webhook", response_model=CockpitWebhookResponse)

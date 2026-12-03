@@ -262,3 +262,27 @@ def test_cockpit_optional_token_auth_and_mesh_app_integration(
         ).status_code
         == 200
     )
+
+    # GET /status também exige o mesmo token opcional (C1).
+    assert client_open.get("/api/v1/cockpit/status").status_code == 401
+    assert (
+        client_open.get(
+            "/api/v1/cockpit/status",
+            headers={"Authorization": "Bearer wrong-token"},
+        ).status_code
+        == 401
+    )
+    assert (
+        client_open.get(
+            "/api/v1/cockpit/status",
+            headers={"Authorization": "Bearer phonebox-secret-42"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client_open.get(
+            "/api/v1/cockpit/status",
+            headers={"X-API-Token": "phonebox-secret-42"},
+        ).status_code
+        == 200
+    )
