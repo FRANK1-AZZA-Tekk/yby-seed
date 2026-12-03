@@ -46,7 +46,7 @@ from src.evo.cli import evo_cli
 from src.memory.auto_note import VOICE_SAVED_CONFIRMATION, maybe_save_auto_note
 from src.memory.vault import VaultError, vault_from_env
 from src.platform.hub import main as hub_main
-from src.safety.policy import confirm, decide, default_policy_path, load_policy
+from src.safety.policy import decide, default_policy_path, load_policy
 from src.voice.config import VoiceConfig, voice_config_from_env
 from src.voice.session import VoiceError, listen_once
 from src.voice.tts import TtsError, speak
