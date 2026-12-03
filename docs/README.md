@@ -4,6 +4,7 @@
 
 | Doc | Conteúdo |
 |---|---|
+| [../.cursor/rules/yby-seed.mdc](../.cursor/rules/yby-seed.mdc) | Regras canônicas Cursor (Function over Form; ambiente; arquitetura; segurança) |
 | [REPOS.md](REPOS.md) | Onde programar; checklist de camadas; repos separados; ADRs duas árvores |
 | [DEV.md](DEV.md) | Setup, CLI, env, testes, pastas, requirements |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Matriz requirements base/dev/voice/iot/mesh/vision |

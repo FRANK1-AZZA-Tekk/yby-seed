@@ -7,6 +7,7 @@ alwaysApply: true
 # YBY SEED — complementos no Cursor
 
 Contrato geral e mapa de módulos: `AGENTS.md` e `src/README.md`.
+Regras canônicas (princípio, ambiente, arquitetura, segurança, git, agentes): `yby-seed.mdc`.
 
 ## Antes de editar
 
