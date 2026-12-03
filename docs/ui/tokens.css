@@ -1,0 +1,81 @@
+/*
+ * YBY UI tokens — draft U1 (documental).
+ * Nao importado pelo runtime. Espelha a paleta do yby-watch.
+ * Uso futuro: SPA cockpit (U2+) apos aceite + auditoria.
+ */
+
+:root {
+  /* Color — dark default (PhoneBox / watch parity) */
+  --yby-color-bg: #000000;
+  --yby-color-fg: #ffffff;
+  --yby-color-muted: #8a8f98;
+  --yby-color-dim: #3a3f46;
+  --yby-color-line: #1a1d21;
+  --yby-color-critical: #ff3b30;
+
+  /* Optional light (hub desktop only — not for watch) */
+  --yby-color-bg-light: #f7f7f8;
+  --yby-color-fg-light: #111113;
+  --yby-color-line-light: #e4e4e7;
+
+  /* Space */
+  --yby-space-1: 8px;
+  --yby-space-2: 10px;
+  --yby-space-3: 28px;
+  --yby-space-4: 48px;
+  --yby-touch-min: 44px;
+  --yby-radius: 2px;
+  --yby-watch-screen: 240px;
+
+  /* Type */
+  --yby-font-display: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --yby-font-body: system-ui, "Segoe UI", sans-serif;
+  --yby-font-meta: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --yby-text-xs: 12px;
+  --yby-text-sm: 14px;
+  --yby-text-md: 16px;
+  --yby-text-lg: 20px;
+
+  /* Motion */
+  --yby-motion-fast: 120ms;
+  --yby-motion-base: 200ms;
+
+  /* Elevation — none */
+  --yby-shadow: none;
+}
+
+/* Utility sketches (nao usadas no runtime) */
+.yby-surface {
+  background: var(--yby-color-bg);
+  color: var(--yby-color-fg);
+}
+
+.yby-btn {
+  min-height: var(--yby-touch-min);
+  border-radius: var(--yby-radius);
+  border: 1px solid var(--yby-color-dim);
+  background: var(--yby-color-line);
+  color: var(--yby-color-fg);
+  font-family: var(--yby-font-body);
+  font-size: var(--yby-text-sm);
+}
+
+.yby-btn-primary {
+  background: var(--yby-color-fg);
+  color: var(--yby-color-bg);
+  border-color: var(--yby-color-fg);
+}
+
+.yby-btn-critical {
+  background: var(--yby-color-critical);
+  color: var(--yby-color-fg);
+  border-color: var(--yby-color-critical);
+}
+
+.yby-meta {
+  font-family: var(--yby-font-meta);
+  font-size: var(--yby-text-xs);
+  color: var(--yby-color-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
