@@ -104,10 +104,13 @@ def test_motor_reusa_resposta_local() -> None:
     assert cloud.calls == []
 
 
-def test_cache_de_nuvem_ignora_teto(tmp_path: Path) -> None:
+def test_cache_de_nuvem_respeita_teto(tmp_path: Path) -> None:
+    """S1: hit de cache cloud não contorna teto de orçamento (D12 → local)."""
+
     log_path = tmp_path / "usage.jsonl"
     cache = ResponseCache(ttl_seconds=60)
     cloud = FakeCloud(text="primeira")
+    ollama = FakeOllama(text="local-apos-teto")
     budget = CloudBudget(
         cloud_mode="ask",
         log_path=log_path,
@@ -120,7 +123,7 @@ def test_cache_de_nuvem_ignora_teto(tmp_path: Path) -> None:
     )
     engine = HybridEngine(
         _config(),
-        FakeOllama(),
+        ollama,
         cloud,
         cache=cache,
         budget=budget,
@@ -154,8 +157,8 @@ def test_cache_de_nuvem_ignora_teto(tmp_path: Path) -> None:
     )
     cloud.text = "segunda"
     second = engine.reply("pensa mais sobre cache")
-    assert second.text == "primeira"
-    assert second.provider == "cloud"
+    assert second.text == "local-apos-teto"
+    assert second.provider == "local"
     assert len(cloud.calls) == 1
 
 
