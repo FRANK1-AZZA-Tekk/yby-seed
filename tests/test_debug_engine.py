@@ -60,6 +60,50 @@ def test_local_only_nao_serve_cache_de_nuvem_previamente_populado(tmp_path: Path
     assert len(ollama.calls) == 1
 
 
+def test_teto_diario_nao_serve_cache_de_nuvem(tmp_path: Path) -> None:
+    """S1: após teto diário, hit de cache cloud não contorna o gate."""
+
+    cache = ResponseCache(ttl_seconds=3600)
+    log = CloudUsageLog(tmp_path / "usage.jsonl")
+    ollama = FakeOllama(text="resposta-local")
+    cloud = FakeCloud(text="resposta-nuvem")
+
+    warm = HybridEngine(
+        _config(),
+        ollama,
+        cloud,
+        cache=cache,
+        cloud_log=log,
+        budget=_make_budget(tmp_path, cloud_mode="ask"),
+    )
+    first = warm.reply("pergunta pesada", explicit_heavy=True)
+    assert first.provider == "cloud"
+    assert first.text == "resposta-nuvem"
+
+    capped = CloudBudget(
+        cloud_mode="ask",
+        log_path=tmp_path / "usage.jsonl",
+        daily_token_limit=0,
+        warn_daily_token_limit=0,
+        monthly_token_limit=200_000,
+        warn_token_limit=150_000,
+        require_confirm=False,
+        allow_no_tty=True,
+    )
+    blocked_engine = HybridEngine(
+        _config(),
+        ollama,
+        cloud,
+        cache=cache,
+        cloud_log=log,
+        budget=capped,
+    )
+    second = blocked_engine.reply("pergunta pesada", explicit_heavy=True)
+    assert second.provider == "local"
+    assert second.text == "resposta-local"
+    assert len(cloud.calls) == 1
+
+
 def test_cloud_miss_sanitiza_prompt_apenas_uma_vez(tmp_path: Path) -> None:
     engine = HybridEngine(
         _config(),

@@ -217,15 +217,6 @@ class HybridEngine:
             )
 
         outbound, _stats = self._prepare_cloud_prompt(prompt)
-        cached = self._lookup_cloud(prompt, prepared_outbound=outbound)
-        if cached is not None:
-            return EngineReply(
-                cached,
-                "cloud",
-                self.config.cloud_model,
-                decision.reasons,
-                self._compose_cloud_notice(),
-            )
         if not self.cloud.has_credentials():
             return self._local_without_cloud_key(
                 prompt,
@@ -234,6 +225,7 @@ class HybridEngine:
                 explicit_local_fallback=explicit_local_fallback,
             )
 
+        # S1: gate (budget/TTY/confirm) antes do cache — hit de cache não contorna o teto.
         blocked = self._cloud_gate_reply(prompt, decision, purpose="route_cloud")
         if blocked is not None:
             # D12: teto/TTY/local_only não deve matar o ask se o Ollama responde.
@@ -242,6 +234,16 @@ class HybridEngine:
                 decision,
                 blocked.notice or "nuvem bloqueada",
                 explicit_local_fallback=explicit_local_fallback,
+            )
+
+        cached = self._lookup_cloud(prompt, prepared_outbound=outbound)
+        if cached is not None:
+            return EngineReply(
+                cached,
+                "cloud",
+                self.config.cloud_model,
+                decision.reasons,
+                self._compose_cloud_notice(),
             )
 
         try:
