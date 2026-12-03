@@ -53,7 +53,7 @@ Priorizar os próximos “sentidos” do exocórtex YBY depois da visão, com fo
 | **Presença** (mmWave / PIR → MQTT ou BLE) | Automação + segurança | 0 | Baixa–média | Alta | Frequently bundled com IoT |
 | **Classificação de som** (YAMNet / ONNX CPU) | Segurança, acessibilidade | 0 | Média | Média–alta | Pode ser fase 1b do áudio ambiente |
 | **OCR / tela** (mss + Tesseract / docling leve) | Produtividade | 0 | Média | Alta | Não compete com FUSION se for texto puro |
-| **Biometria** (FC, SpO2, wearable) | Saúde | Fora do PC Hub v1 (D1) | Alta | Alta | Histórico em `docs/HYBRID_ARCHITECTURE.md`; mobile fora do v1 |
+| **Biometria** (FC, SpO2, wearable) | Saúde | Fora do PC Hub v1 (D1) | Alta | Alta | Histórico em `docs/archive/historical/HYBRID_ARCHITECTURE.md`; mobile fora do v1 |
 | **Toque / haptics** | Wearable | Fora do v1 (D1) | Alta | Alta | ESP32/mobile arquivados na árvore |
 | **Teclado global / hotkey** | Controle rápido | 0 | Baixa | Alta | “Sentido” mínimo; bom quick win isolado |
 

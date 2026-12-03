@@ -11,11 +11,13 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 pip install -r requirements-dev.txt   # ruff, pytest
+# opcionais: requirements-{voice,iot,mesh,vision}.txt — ver REQUIREMENTS.md
 ollama pull qwen2.5-coder:3b
 cp .env.example .env                  # preencha chaves só no .env local
 ```
 
-Nunca commite `.env` nem chaves. O template é `.env.example` (`.env` já está no `.gitignore`).
+Nunca commite `.env` nem chaves. O template é `.env.example` na raiz (seções CORE / VOICE / MESH; `.env` no `.gitignore`). Matriz de manifests: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 
 ### OpenRouter (somente no seu `.env`)
 
@@ -152,10 +154,11 @@ Roteamento do `ask`: `src/engine/routing.py` e `src/engine/config.py`.
 
 ## LiteLLM (duas configs)
 
-- **Canônica:** `litellm_config.yaml` na raiz (aliases `yby-local`, etc., alinhados a D3/D4).
-- **Espelho antigo:** `litellm/config.yaml` — não use como fonte da verdade; preferir a raiz.
+- **Canônica:** `litellm_config.yaml` na **raiz** (aliases `yby-local`, etc., alinhados a D3/D4).
+- **Espelho legado:** `litellm/config.yaml` + `litellm/.env.example` — **não** é fonte da verdade; ver `litellm/README.md`. Manter o diretório até aprovação explícita de remoção.
 
 O `ask` atual fala com Ollama/nuvem direto via `src/engine`; o proxy LiteLLM é opcional/legado de custo.
+
 
 ## Testes e CI
 

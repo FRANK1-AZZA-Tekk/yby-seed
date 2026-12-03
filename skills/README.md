@@ -2,9 +2,20 @@
 
 > **Skills** são instruções especializadas que ensinam o agente a realizar tarefas específicas.
 
+## Catálogo vs runtime
+
+| Path | Papel |
+|---|---|
+| `skills/` (este) | Catálogo Markdown (`*/SKILL.md`) carregado por default `Path("skills")` |
+| `src/skills/` | Pacote Python (`skill_manager`, CLI) — **não** confundir com este diretório |
+
+Não renomear/mover `skills/` sem atualizar defaults em `src/skills/` e `scripts/validate_skills.py`.
+
+Skills atuais: `api-integration`, `backup-automation`, `cli-import`, `data-processing`, `file-operations`, `notification-system`.
+
 ---
 
-## 📚 O Que É uma Skill?
+## O Que É uma Skill?
 
 Uma skill é um **diretório** contendo:
 
