@@ -31,3 +31,7 @@ Não apague em massa. Trate como legado / futuro até uma decisão explícita:
 | `skills/`, `monitoring/`, `evaluation/` | suporte / métricas; não no CLI do v1 |
 
 Detalhe de camadas e outros repos: [docs/REPOS.md](../docs/REPOS.md).
+
+## Consolidação (D7)
+
+Não absorver YBY / yby-core / yby-watch / FRANK neste pacote. Legado em disco permanece marcado **fora do `ask`** até decisão explícita. Mapa: [docs/REPOS.md](../docs/REPOS.md).

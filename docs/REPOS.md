@@ -4,6 +4,28 @@ O código do **v1 (PC Hub)** fica neste repositório, `yby-seed`. Os outros repo
 
 Guia prático de comandos e pastas: [DEV.md](DEV.md).
 
+**Frase operacional:** *SEED executa local; Core orquestra stack/HITL; Watch é cliente fino; YBY documenta o produto; o resto é arquivo.*
+
+## Mapa do ecossistema (canônicos)
+
+| Repo | Papel | SoT |
+|---|---|---|
+| [YBY](https://github.com/FRANK1-AZZA-Tekk/YBY) | Produto, visão, ADRs de fronteira | Docs de produto |
+| [yby-core](https://github.com/FRANK1-AZZA-Tekk/yby-core) | Compose canônico, ADRs de stack, orch `app/` | Infra + HITL orch |
+| **yby-seed** (este) | CLI `ask`, safety, vault, voz local, hub | Runtime v1 |
+| [yby-watch](https://github.com/FRANK1-AZZA-Tekk/yby-watch) | Firmware T-Watch S3 Plus | Hardware |
+| [yby-seed-local](https://github.com/FRANK1-AZZA-Tekk/yby-seed-local) | Benchmarks Ollama / evidência | Ops pessoal (não produto) |
+
+Integração entre canônicos: **links + contratos** (API/MQTT/processo). Sem submódulos e sem dump de árvore nesta onda (D7).
+
+```text
+YBY (produto/docs)
+ ├── yby-core   Compose · Mem0/RAG · orch/HITL
+ ├── yby-seed   ask · safety · vault · voz
+ ├── yby-watch  firmware fino (BLE/MQTT cliente)
+ └── yby-seed-local  benches → evidência para SEED (D4)
+```
+
 ## Checklist de camadas (v1)
 
 | Camada | Pasta / entrada | Estado |
@@ -44,15 +66,25 @@ O resto de `src/` existe e ainda não entra no `ask`. Mobile e firmware saíram 
 
 ## Repositórios do dono, separados
 
-**Não absorva** o código desses repos neste seed (nem “consolide” copiando YBY / yby-core / FRANK para cá). Integração futura, se houver, é por API/processo ou decisão explícita — não por dump de árvore.
+**Não absorva** o código desses repos neste seed (nem “consolide” copiando YBY / yby-core / FRANK para cá). Integração futura, se houver, é por API/processo ou decisão explícita — não por dump de árvore. Clarificação D7 em [DECISIONS.md](../DECISIONS.md).
 
 | Repositório | O que é | Por que não mescla no seed |
 |---|---|---|
-| [YBY](https://github.com/FRANK1-AZZA-Tekk/YBY) | YBY ZERO: PC + celular + fone + relógio | O v1 é só o PC Hub; o pacote wearable fica lá. |
-| [yby-core](https://github.com/FRANK1-AZZA-Tekk/yby-core) | Orquestrador FastAPI + LangGraph, MQTT, PlatformIO | Outro processo; o `ask` não chama isso. |
-| [FRANK_ZER0](https://github.com/FRANK1-AZZA-Tekk/FRANK_ZER0) | Protótipo 2026 (TS / Android / ESP) | UI e hardware fora do v1. |
-| [FRANK_ZERO](https://github.com/FRANK1-AZZA-Tekk/FRANK_ZERO) | README de uma linha | Sem código para trazer. |
+| [YBY](https://github.com/FRANK1-AZZA-Tekk/YBY) | Hub de produto / ADRs de fronteira (+ kernel experimental) | Produto ≠ runtime CLI; v1 é só PC Hub |
+| [yby-core](https://github.com/FRANK1-AZZA-Tekk/yby-core) | Compose canônico + orch FastAPI/LangGraph | Outro processo; o `ask` **não** chama Core hoje |
+| [yby-watch](https://github.com/FRANK1-AZZA-Tekk/yby-watch) | Firmware ESP-IDF / LVGL do T-Watch | Firmware nunca no seed (D7 / Módulo C) |
+| [yby-seed-local](https://github.com/FRANK1-AZZA-Tekk/yby-seed-local) | Benches Ollama; Compose local **deprecated** | Evidência (D4), não runtime |
+| [FRANK_ZER0](https://github.com/FRANK1-AZZA-Tekk/FRANK_ZER0) | Protótipo 2026 (TS / Android / ESP) | **Arquivar**; UI/hardware fora do v1 |
+| [FRANK_ZERO](https://github.com/FRANK1-AZZA-Tekk/FRANK_ZERO) | Stub README | **Arquivar** |
+| [YBY-brasil](https://github.com/FRANK1-AZZA-Tekk/YBY-brasil) | Stub | **Arquivar** |
+| [YBY-YOU-BY-YOURSELF](https://github.com/FRANK1-AZZA-Tekk/YBY-YOU-BY-YOURSELF) | Stub | **Arquivar** |
+| [empathic-voice-interface-starter](https://github.com/FRANK1-AZZA-Tekk/empathic-voice-interface-starter) | Fork Hume EVI (voz cloud) | **Arquivar**; voz canônica = local neste seed |
+| [codexskills](https://github.com/FRANK1-AZZA-Tekk/codexskills) | Mirror de skills Codex | Fora do produto; não ligar ao runtime YBY |
 
 ## Forks
 
 `langgraph`, `litellm`, `llama.cpp`, `whisper.cpp`, `omi` e os demais forks sob a org são **upstream de terceiros**. Dependência, quando existir, fica no `requirements`. **Não programe features do YBY nesses forks** e não copie o código deles para cá.
+
+## Branches remotas candidatas a limpeza
+
+Lista somente-leitura (sem delete automático): [BRANCHES-CANDIDATES-DELETE.md](BRANCHES-CANDIDATES-DELETE.md). Remoção remota exige aprovação explícita por SHA.
