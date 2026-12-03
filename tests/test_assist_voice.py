@@ -281,6 +281,9 @@ def test_listen_e_ask_voice_inalterados(monkeypatch) -> None:
         def reply(self, prompt: str, *, explicit_heavy: bool = False) -> EngineReply:
             return EngineReply("ok", "local", "qwen2.5-coder:3b", ("local",), None)
 
+        def close(self) -> None:
+            return None
+
     monkeypatch.setattr("src.main.build_engine", lambda: _Eng())
     monkeypatch.setattr(
         "src.main.listen_once",

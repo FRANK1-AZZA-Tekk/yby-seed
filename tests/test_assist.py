@@ -311,6 +311,9 @@ def test_parse_proposal_and_ask_regression(monkeypatch) -> None:
         def reply(self, prompt: str, *, explicit_heavy: bool = False) -> EngineReply:
             return EngineReply("ok-ask", "local", "qwen2.5-coder:3b", ("local",), None)
 
+        def close(self) -> None:
+            return None
+
     monkeypatch.setattr("src.main.build_engine", lambda: _Eng())
     result = CliRunner().invoke(cli, ["ask", "oi"])
     assert result.exit_code == 0
