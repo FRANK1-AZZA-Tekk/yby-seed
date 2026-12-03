@@ -494,7 +494,8 @@ def _contains_pattern(command: str, pattern: str) -> bool:
 
 
 def _has_shell_glue(command: str) -> bool:
-    return any(token in command for token in ("|", ";", "`", "\n", ">", "<")) or any(
+    # Inclui `&` solto (job control / background), além de `&&` / `||` / `$()`.
+    return any(token in command for token in ("|", ";", "`", "\n", ">", "<", "&")) or any(
         token in command for token in ("&&", "||", "$(")
     )
 

