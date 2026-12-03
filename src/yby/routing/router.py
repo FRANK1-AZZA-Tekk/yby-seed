@@ -11,7 +11,10 @@ from typing import Any, Protocol, runtime_checkable
 
 import httpx
 
+from src.engine.budget import CloudBudget
 from src.engine.cloud_usage_log import (
+    EVENT_BLOCKED_BUDGET,
+    EVENT_BLOCKED_LOCAL_ONLY,
     EVENT_COMPLETED,
     EVENT_FAILED,
     EVENT_REQUESTED,
@@ -217,6 +220,7 @@ class CognitiveRouter:
         health: NodeHealthTracker | None = None,
         cloud_log: CloudUsageLog | None = None,
         triage_runner: TriageRunner | None = None,
+        budget: CloudBudget | None = None,
     ) -> None:
         self._backend = backend
         self._config = config or RouterConfig()
@@ -225,6 +229,8 @@ class CognitiveRouter:
         self._health = health or NodeHealthTracker(self._cache)
         self._cloud_log = cloud_log
         self._triage_runner = triage_runner
+        # S3: tetos FinOps (tokens/USD/local_only). Confirmação TTY fica no `yby ask`.
+        self._budget = budget
 
     def _build_cascade(
         self,
@@ -338,10 +344,32 @@ class CognitiveRouter:
                 # Defesa em profundidade: nunca alcança nuvem para payloads privados.
                 continue
 
-            attempted.append(tier)
             outbound_prompt = (
                 privacy.sanitized_prompt if tier == "yby-cloud-frontier" else request.prompt
             )
+
+            if tier == "yby-cloud-frontier" and self._budget is not None:
+                # Mesh: só tetos hard (sem TTY). Skip do tier → failover local.
+                evaluation = self._budget.evaluate(
+                    requires_confirmation=False,
+                    has_tty=False,
+                )
+                if not evaluation.allowed:
+                    attempted.append(tier)
+                    failures.append((tier, evaluation.reason))
+                    blocked_event = (
+                        EVENT_BLOCKED_LOCAL_ONLY
+                        if self._budget.cloud_mode == "local_only"
+                        else EVENT_BLOCKED_BUDGET
+                    )
+                    self._log_cloud_event(
+                        event_result=blocked_event,
+                        prompt=outbound_prompt,
+                        purpose=f"route:{request.origin}",
+                    )
+                    continue
+
+            attempted.append(tier)
 
             if tier == "yby-cloud-frontier":
                 self._log_cloud_event(
