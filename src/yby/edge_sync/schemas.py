@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 EMBEDDING_DIM = 384
+_SAFE_EDGE_TOPIC_RE = re.compile(r"^yby/[a-zA-Z0-9_/-]+$")
 
 
 class EdgeEvent(BaseModel):
@@ -25,6 +27,19 @@ class EdgeEvent(BaseModel):
     sensitivity: Literal["private", "public"] = "private"
     embedding: list[float] | None = None
     sync_origin: str | None = None
+
+    @field_validator("topic")
+    @classmethod
+    def _validate_topic(cls, value: str) -> str:
+        topic = value.strip()
+        if (
+            not _SAFE_EDGE_TOPIC_RE.match(topic)
+            or ".." in topic
+            or "#" in topic
+            or "+" in topic
+        ):
+            raise ValueError("topic deve estar sob o prefixo seguro 'yby/' sem wildcards")
+        return topic
 
 
 class EdgeSyncBatchRequest(BaseModel):
