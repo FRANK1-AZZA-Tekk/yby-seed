@@ -1,0 +1,32 @@
+/*
+ * Tokens U1 — espelho de docs/ui/tokens.css (watch YBY_HEX_*).
+ * Consumidos só pela SPA; não alteram runtime FastAPI/LVGL.
+ */
+
+:root {
+  --yby-color-bg: #000000;
+  --yby-color-fg: #ffffff;
+  --yby-color-muted: #8a8f98;
+  --yby-color-dim: #3a3f46;
+  --yby-color-line: #1a1d21;
+  --yby-color-critical: #ff3b30;
+
+  --yby-space-1: 8px;
+  --yby-space-2: 10px;
+  --yby-space-3: 28px;
+  --yby-space-4: 48px;
+  --yby-touch-min: 44px;
+  --yby-radius: 2px;
+
+  --yby-font-display: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --yby-font-body: system-ui, "Segoe UI", sans-serif;
+  --yby-font-meta: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --yby-text-xs: 12px;
+  --yby-text-sm: 14px;
+  --yby-text-md: 16px;
+  --yby-text-lg: 20px;
+
+  --yby-motion-fast: 120ms;
+  --yby-motion-base: 200ms;
+  --yby-shadow: none;
+}
