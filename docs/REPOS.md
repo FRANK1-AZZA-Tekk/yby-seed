@@ -18,13 +18,25 @@ Guia prático de comandos e pastas: [DEV.md](DEV.md).
 
 Integração entre canônicos: **links + contratos** (API/MQTT/processo). Sem submódulos e sem dump de árvore nesta onda (D7).
 
+### ADRs — duas árvores
+
+Números iguais **não** são o mesmo documento. Cite o repositório.
+
+| Árvore | Índice |
+|---|---|
+| Produto / fronteira | [YBY/docs/adr/README.md](https://github.com/FRANK1-AZZA-Tekk/YBY/blob/main/docs/adr/README.md) |
+| Stack / infraestrutura | [yby-core/docs/adr/README.md](https://github.com/FRANK1-AZZA-Tekk/yby-core/blob/main/docs/adr/README.md) |
+
+Colisões e temas sobrepostos estão nos índices (não neste mapa).
+
 ```text
 YBY (produto/docs)
- ├── yby-core   Compose · Mem0/RAG · orch/HITL
- ├── yby-seed   ask · safety · vault · voz
- ├── yby-watch  firmware fino (BLE/MQTT cliente)
+├── yby-core   Compose · Mem0/RAG · orch/HITL
+├── yby-seed   ask · safety · vault · voz
+├── yby-watch  firmware fino (BLE/MQTT cliente)
  └── yby-seed-local  benches → evidência para SEED (D4)
 ```
+
 
 ## Checklist de camadas (v1)
 
