@@ -275,6 +275,18 @@ def _reader_risk(argv: list[str], policy: Policy, project_root: Path) -> str | N
     return None
 
 
+def _git_attached_c_config(arg: str) -> bool:
+    """`git -ckey=value` (sem espaço) — equivalente a `-c key=value` (fsmonitor/pager).
+
+    `git log -c` (diff combinado) não casa: o token é só `-c`, sem `=`.
+    """
+
+    if arg.startswith("--") or not arg.startswith("-c") or len(arg) <= 2:
+        return False
+    rest = arg[2:]
+    return "=" in rest and not rest.startswith("-")
+
+
 def _git_read_risk(argv: list[str], policy: Policy, project_root: Path) -> str | None:
     """Motivo para pedir confirmação num git de leitura, ou None se seguro."""
 
@@ -282,6 +294,10 @@ def _git_read_risk(argv: list[str], policy: Policy, project_root: Path) -> str |
     index = 1
     while index < len(argv):
         arg = argv[index]
+        if _git_attached_c_config(arg):
+            return (
+                "git com opção global que altera configuração ou executa código: -c"
+            )
         option = arg.split("=", 1)[0]
         if option in _GIT_OPTIONS_WITH_VALUE:
             if option in _GIT_RISKY_GLOBAL_OPTIONS:
@@ -358,6 +374,9 @@ def _git_command_tokens(argv: list[str]) -> list[str]:
     index = 1
     while index < len(argv):
         arg = argv[index]
+        if _git_attached_c_config(arg):
+            index += 1
+            continue
         option = arg.split("=", 1)[0]
         if option in _GIT_OPTIONS_WITH_VALUE:
             index += 1 if "=" in arg else 2

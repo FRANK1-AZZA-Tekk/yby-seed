@@ -254,6 +254,8 @@ def test_leitura_legitima_dentro_do_projeto_continua_run(tmp_path: Path, command
     [
         "git -c core.pager=x log",
         "git -c core.fsmonitor=x status",
+        "git -ccore.pager=x diff",
+        "git -ccore.fsmonitor='touch /tmp/yby-not-created' status",
         "git --config-env=core.pager=X log",
         "git --config-env core.pager=X log",
         "git --exec-path=/tmp/x status",
@@ -271,6 +273,22 @@ def test_git_perigoso_nao_roda_automaticamente(tmp_path: Path, command: str) -> 
     root = _project(tmp_path)
     decision = decide(command, policy=_real_policy(), project_root=root)
     assert decision.action == "ask", decision
+
+
+def test_git_c_colado_pede_confirmacao_por_config_runtime(tmp_path: Path) -> None:
+    """`-ckey=value` deve passar por _git_read_risk, não por 'altera repositório'."""
+
+    root = _project(tmp_path)
+    policy = _real_policy()
+    hooked = "git -ccore.pager='touch /tmp/yby-not-created' diff"
+    decision = decide(hooked, policy=policy, project_root=root)
+    assert decision.action == "ask"
+    assert "altera configuração ou executa código" in decision.reason
+    assert "altera repositório" not in decision.reason
+    assert decide("git status", policy=policy, project_root=root).action == "run"
+    assert decide("git log -c", policy=policy, project_root=root).action == "run"
+    forced = "git -c color.ui=false push --force"
+    assert decide(forced, policy=policy, project_root=root).action == "refuse"
 
 
 def test_piso_sensivel_vale_sem_secao_sensitive(tmp_path: Path) -> None:
