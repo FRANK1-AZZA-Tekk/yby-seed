@@ -12,3 +12,6 @@ evo/reports/*
 !evo/reports/.gitkeep
 *.sqlite3
 generated/
+
+# Dumps de flash do T-Watch e firmware para REA (nunca versionar)
+backups/
