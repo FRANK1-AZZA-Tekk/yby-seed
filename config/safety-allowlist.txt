@@ -31,6 +31,8 @@ wc
 ss
 
 [git]
+# Leitura roda direto. `git -c` / `-ckey=value` / `--config-env` pedem
+# confirmação: o valor pode ser um comando (core.fsmonitor, core.pager, diff.external).
 git
 
 [scripts]
