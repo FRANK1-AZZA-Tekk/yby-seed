@@ -38,8 +38,11 @@ def test_twatch_telemetry_roundtrip() -> None:
 
 
 def test_twatch_command_accepts_palette_and_rejects_unknown() -> None:
-    cmd = TWatchCommand(command="display_text", text="ok", accent_color="#00FF66")
-    assert cmd.command == "display_text"
+    default = TWatchCommand(command="display_text", text="ok")
+    assert default.accent_color == "#FFFFFF"
+    legacy = TWatchCommand(command="display_text", text="ok", accent_color="#00FF66")
+    assert legacy.command == "display_text"
+    assert legacy.accent_color == "#00FF66"  # leitura legado OK
     with pytest.raises(ValidationError):
         TWatchCommand(command="display_text", text="x", accent_color="#FF0000")
 

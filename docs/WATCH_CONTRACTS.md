@@ -80,7 +80,7 @@ Não implementar MQTT/Wi‑Fi no binário sem fatia dedicada + HITL. Até lá, o
 
 ### `TWatchCommand`
 
-`command ∈ {display_text, haptic_pulse, set_state, ping}`; `text` ≤ 160; `accent_color` ainda aceita `{#00FF66, #F5F5F2, #0D0D0D}` no schema legado. **Preferir** monócromo U0 (`#FFFFFF` / `#000000` / cinzas) em comandos novos; `#00FF66` não é SoT de produto ([ui/DESIGN.md](ui/DESIGN.md)).
+`command ∈ {display_text, haptic_pulse, set_state, ping}`; `text` ≤ 160; `accent_color` **default U0** `#FFFFFF`. Aceita U0 `{#FFFFFF, #000000, #8A8F98, #3A3F46, #1A1D21}` e legado Zero `{#F5F5F2, #0D0D0D, #00FF66}` (leitura/inbound). **Não escrever** `#00FF66` em código novo ([ui/DESIGN.md](ui/DESIGN.md)).
 
 ### `TWatchVoiceEnvelope`
 

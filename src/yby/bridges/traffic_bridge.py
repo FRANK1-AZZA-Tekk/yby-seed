@@ -286,7 +286,7 @@ class TrafficEmitter:
                 TWatchCommand(
                     command="display_text",
                     text=rule.alert_text,
-                    accent_color="#00FF66",
+                    accent_color="#FFFFFF",
                 ).model_dump_json(),
                 qos=1,
                 retain=False,
@@ -294,7 +294,7 @@ class TrafficEmitter:
             if rule.haptic:
                 await self._publisher.publish(
                     TOPIC_TWATCH_CMD,
-                    TWatchCommand(command="haptic_pulse", accent_color="#00FF66").model_dump_json(),
+                    TWatchCommand(command="haptic_pulse", accent_color="#FFFFFF").model_dump_json(),
                     qos=1,
                     retain=False,
                 )
