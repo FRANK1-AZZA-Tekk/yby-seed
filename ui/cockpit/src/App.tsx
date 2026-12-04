@@ -90,7 +90,7 @@ export default function App() {
             error={statusError}
             onRefresh={() => void refresh()}
           />
-          <div style={{ display: "grid", gap: 28 }}>
+          <div className="yby-stack">
             <AuthTokenForm
               initialToken={token}
               onSave={(next) => {
