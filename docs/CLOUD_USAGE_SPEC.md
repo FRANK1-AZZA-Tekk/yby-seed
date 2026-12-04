@@ -1,8 +1,8 @@
 # Cloud Usage Registry & FinOps — Technical Spec (Issue #42)
 
 **Status (código):** **S0–S5 fechados nesta stack** — JSONL + **SQLite S1/S3** + budget tokens/USD + exception + confirm §6.2 + D12 + sanitizer + **authz vault (S4)** + hard cap OpenRouter **US$10/mês** + **mirror off + prune + `yby cloud report|prune` (S5)**.  
-**Ainda aberto:** `prompt_hash` / cache-by-hash (opcional); merge da stack em `main`.  
-**Este documento:** SPEC / PLAN (não muda comportamento por si só).  
+**Ainda aberto (opcional):** `prompt_hash` / cache-by-hash. Stack FinOps **já em `main`** (#209 et al.); issue #42 pode fechar (housekeeping).  
+**Este documento:** SPEC alinhada ao código atual.  
 **Decisions:** D12 (economia de execução) governs cloud; **D11 (voz local) is unchanged**.  
 **Constraint:** no sensitive data leaves the machine without explicit authz; no OpenRouter auto-fallback; no heavy deps (stdlib `sqlite3` + existing `pydantic`).
 
