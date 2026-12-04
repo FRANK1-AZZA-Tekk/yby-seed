@@ -6,7 +6,7 @@ Pacote Python do YBY SEED (`pythonpath = ["."]` no `pyproject.toml`). Entrada CL
 
 | Pacote | Papel |
 |---|---|
-| `engine/` | HybridEngine, roteamento local/nuvem, cache |
+| `engine/` | HybridEngine, roteamento local/nuvem (`routing.py`), cache |
 | `safety/` | allowlist + decisão (não executa); política das tools do agente (`agent_policy.py` + `config/agent-policy.yaml`) |
 | `actions/` | subprocess após a porta |
 | `memory/` | vault Markdown |
@@ -23,6 +23,8 @@ Não apague em massa. Trate como legado / futuro até uma decisão explícita:
 | Pasta | Nota |
 |---|---|
 | `agent_loop/` | loop P0 controlado (`yby agent`); fora do `ask` |
+| `yby/` | CognitiveRouter, voz, bridges, schemas Watch — ver [docs/ROUTERS.md](../docs/ROUTERS.md) |
+| `yby_scout/` | radar/pesquisa/hardware scout (**não** o repo yby-core) |
 | `yby_machine/` | Spec-First: prompt → YBYSpec → PWA (`yby machine`); ver `yby_machine/README.md` |
 | `agents/` | stubs/agentes antigos (Router, Planning, …); ver `agents/README.md` |
 | `core/` | cliente Ollama e helpers usados por agentes, não pelo HybridEngine |

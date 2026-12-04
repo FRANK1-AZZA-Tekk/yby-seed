@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from src.yby_core.research.repository import (
+from src.yby_scout.research.repository import (
     EMBEDDING_DIM,
     CouncilDebateRecord,
     ResearchRepository,

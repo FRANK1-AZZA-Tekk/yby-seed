@@ -20,7 +20,7 @@ Integração entre canônicos: **links + contratos** (API/MQTT/processo). Sem su
 
 **Compose:** SoT = [yby-core](https://github.com/FRANK1-AZZA-Tekk/yby-core). O `docker-compose.yml` deste repo é **opcional** (RAG/mesh) e **não** canônico. Colisão típica: Qdrant `:6333` e proxy cockpit `:8000` vs SurrealDB do core — ver [yby-core compose-canonico](https://github.com/FRANK1-AZZA-Tekk/yby-core/blob/main/docs/compose-canonico.md).
 
-**Nome:** o pacote Python `src/yby_core/` (radar/scout) **não** é o repositório yby-core — renomeado para `src/yby_scout/` na consolidação.
+**Nome:** o pacote Python `src/yby_scout/` (radar/scout) **não** é o repositório yby-core (antes `src/yby_core/`). Routers: [ROUTERS.md](ROUTERS.md). Gate U0: `scripts/check_u0_tokens.py`.
 
 ### ADRs — duas árvores
 

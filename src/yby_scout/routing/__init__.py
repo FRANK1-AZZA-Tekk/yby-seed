@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from src.yby_core.routing.hardware_profiler import (
+from src.yby_scout.routing.hardware_profiler import (
     HardwareProfile,
     RoutingMemoryBudget,
     compute_memory_budget,
