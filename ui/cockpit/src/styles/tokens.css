@@ -1,6 +1,7 @@
 /*
  * Tokens U1 — espelho de docs/ui/tokens.css (watch YBY_HEX_*).
  * Consumidos só pela SPA; não alteram runtime FastAPI/LVGL.
+ * SoT narrativa: docs/ui/DESIGN.md
  */
 
 :root {
@@ -15,8 +16,10 @@
   --yby-space-2: 10px;
   --yby-space-3: 28px;
   --yby-space-4: 48px;
-  --yby-touch-min: 44px;
+  --yby-touch-min: 48px;
   --yby-radius: 2px;
+  --yby-focus-ring: 2px solid var(--yby-color-fg);
+  --yby-focus-offset: 2px;
 
   --yby-font-display: ui-monospace, SFMono-Regular, Menlo, monospace;
   --yby-font-body: system-ui, "Segoe UI", sans-serif;

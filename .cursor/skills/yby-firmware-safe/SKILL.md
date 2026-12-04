@@ -9,6 +9,12 @@ metadata:
   layer: "camada-6"
 ---
 
+## Definition of Done
+
+- MVP: zero flash; pós-MVP: dispositivo cadastrado + S1 + log S2 antes de gravar.
+- Evidência: registro UTC ou recusa documentada — não basta “parece seguro”.
+- Ver [CONSTRAINTS.md](../../../docs/CONSTRAINTS.md).
+
 ## Objetivo
 
 Definir o fluxo obrigatório de segurança para qualquer operação de escrita, flash ou atualização de firmware em hardware no ecossistema YBY SEED, assegurando conformidade estrita com a regra **S3** (firmware somente em dispositivo cadastrado), em conjunto com **S1**, **S2**, **S4** e os Princípios **I**, **III** e **V** da constituição `1.1.0` em `.specify/memory/constitution.md`.

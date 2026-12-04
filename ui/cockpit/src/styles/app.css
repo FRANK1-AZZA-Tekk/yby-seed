@@ -22,11 +22,17 @@ body {
 }
 
 .yby-app {
-  max-width: 960px;
+  width: min(100%, 960px);
   margin: 0 auto;
   padding: var(--yby-space-3) var(--yby-space-2);
   display: grid;
   gap: var(--yby-space-3);
+}
+
+/* PhoneBox: coluna única ~360 CSS px útil em viewports estreitos */
+.yby-phonebox {
+  width: min(100%, 360px);
+  margin-inline: auto;
 }
 
 .yby-brand {
@@ -61,10 +67,29 @@ main {
   gap: var(--yby-space-3);
 }
 
+.yby-stack {
+  display: grid;
+  gap: var(--yby-space-3);
+}
+
 @media (min-width: 720px) {
   .yby-layout {
     grid-template-columns: 1.2fr 1fr;
     align-items: start;
+  }
+}
+
+/* Micro-layout: painéis fluidos dentro do container (container query leve) */
+@supports (container-type: inline-size) {
+  .yby-layout {
+    container-type: inline-size;
+    container-name: yby-hub;
+  }
+
+  @container yby-hub (max-width: 520px) {
+    .yby-counts {
+      grid-template-columns: 1fr;
+    }
   }
 }
 
@@ -73,6 +98,7 @@ main {
   padding: var(--yby-space-2);
   display: grid;
   gap: var(--yby-space-2);
+  box-shadow: var(--yby-shadow);
 }
 
 .yby-panel h2 {
@@ -123,6 +149,7 @@ main {
 
 .yby-btn {
   min-height: var(--yby-touch-min);
+  min-width: var(--yby-touch-min);
   border-radius: var(--yby-radius);
   border: 1px solid var(--yby-color-dim);
   background: var(--yby-color-line);
@@ -135,11 +162,18 @@ main {
   justify-content: center;
   gap: var(--yby-space-1);
   cursor: pointer;
-  transition: border-color var(--yby-motion-fast) ease, background var(--yby-motion-fast) ease;
+  transition:
+    border-color var(--yby-motion-fast) ease,
+    background-color var(--yby-motion-fast) ease;
 }
 
 .yby-btn:hover:not(:disabled) {
   border-color: var(--yby-color-muted);
+}
+
+.yby-btn:focus-visible {
+  outline: var(--yby-focus-ring);
+  outline-offset: var(--yby-focus-offset);
 }
 
 .yby-btn:disabled {
@@ -188,6 +222,12 @@ main {
   padding: var(--yby-space-1);
 }
 
+.yby-field input:focus-visible,
+.yby-field textarea:focus-visible {
+  outline: var(--yby-focus-ring);
+  outline-offset: var(--yby-focus-offset);
+}
+
 .yby-field textarea {
   min-height: 96px;
   resize: vertical;
@@ -212,4 +252,20 @@ main {
 .yby-banner[data-tone="warn"] {
   border-color: var(--yby-color-critical);
   color: var(--yby-color-fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yby-btn {
+    transition: none;
+  }
+}
+
+@media (max-width: 390px) {
+  .yby-app {
+    padding: var(--yby-space-2) var(--yby-space-1);
+  }
+
+  .yby-lede {
+    max-width: none;
+  }
 }

@@ -45,8 +45,23 @@ _PII_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
         "[IP_REDACTED]",
     ),
     (
+        "ipv6",
+        # Preferência: ULA Tailscale (fd…) e IPv6 com ≥4 grupos (evita falso positivo).
+        re.compile(
+            r"(?i)\b(?:fd[0-9a-f]{2}:[0-9a-f:]+|(?:[0-9a-f]{1,4}:){4,}[0-9a-f]{1,4})\b"
+        ),
+        "[IP_REDACTED]",
+    ),
+    (
         "abs_unix_path",
-        re.compile(r"(?<![\w.-])(/(?:home|Users|root|var|opt|etc)/[^\s\"']+)"),
+        re.compile(
+            r"(?<![\w.-])(/(?:home|Users|root|var|opt|etc|agent|tmp|data)/[^\s\"']+)"
+        ),
+        "[PATH_REDACTED]",
+    ),
+    (
+        "dotenv_path",
+        re.compile(r"(?i)(?:^|[\s\"'])(\.?/?\.env(?:\.[A-Za-z0-9_-]+)?)"),
         "[PATH_REDACTED]",
     ),
     (

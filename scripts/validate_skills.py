@@ -14,7 +14,6 @@ import re
 import sys
 from pathlib import Path
 from datetime import datetime
-from typing import Dict, List, Tuple
 
 
 class SkillValidator:
@@ -165,7 +164,7 @@ class SkillValidator:
             elif not isinstance(metadata["authors"], list):
                 self.errors.append(f"{skill_name}: authors deve ser uma lista")
             
-            print(f"  ✅ Validação concluída")
+            print("  ✅ Validação concluída")
         
         except yaml.YAMLError as e:
             self.errors.append(f"{skill_name}: Erro ao parse YAML: {e}")

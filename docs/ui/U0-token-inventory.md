@@ -1,9 +1,12 @@
 # U0 — Inventário de tokens de design
 
 **SoT wearable:** `yby-watch/components/yby_ui/src/yby_ui_theme.h` + `docs/design-system.md`.  
-**Draft web (U1):** [tokens.json](tokens.json) / [tokens.css](tokens.css) — espelho documental, **não** consumido pelo runtime.
+**SoT agent-facing (web):** [DESIGN.md](DESIGN.md).  
+**Draft / espelho:** [tokens.json](tokens.json) / [tokens.css](tokens.css); SPA consome cópia em `ui/cockpit/src/styles/tokens.css`.
 
 Princípio: Function over Form; contraste alto; zero roxo/glow genérico.
+
+**Legado (não produto):** paleta Zero UI / Silicon Green `#00FF66` em vault e contratos antigos — não é token canônico; não usar no cockpit nem no watch.
 
 ---
 
@@ -56,9 +59,9 @@ Tamanhos draft web: `12 / 14 / 16 / 20` px. Evitar mais de 3 tamanhos por view.
 | `space.3` | 28 px (status bar) | `--yby-space-3: 28px` |
 | `space.4` | 44–52 px (touch / action) | `--yby-space-4: 48px` |
 | `radius` | 2 px | `--yby-radius: 2px` |
-| `touch.min` | 44 px | `--yby-touch-min: 44px` |
+| `touch.min` | 44 px (físico; ações 48–50) | `--yby-touch-min: 48px` (web WCAG/tap) |
 
-Cockpit PhoneBox (mobile): largura útil ~360 CSS px; actions full-width ≥ 48 px altura.
+Cockpit PhoneBox (mobile): largura útil ~360 CSS px; actions full-width ≥ 48 px altura. Watch mantém piso físico 44 px por DPI/tela.
 
 ---
 

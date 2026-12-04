@@ -93,6 +93,11 @@ O resto de `src/` existe e ainda não entra no `ask`. Mobile e firmware saíram 
 | [empathic-voice-interface-starter](https://github.com/FRANK1-AZZA-Tekk/empathic-voice-interface-starter) | Fork Hume EVI (voz cloud) | **Arquivar**; voz canônica = local neste seed |
 | [codexskills](https://github.com/FRANK1-AZZA-Tekk/codexskills) | Mirror de skills Codex | Fora do produto; não ligar ao runtime YBY |
 
+## Integrações / mapas externos
+
+- Gemini/Google (16 repos, top 3, OFFGRID): [integrations/GOOGLE-GEMINI-REPOS-MAP.md](integrations/GOOGLE-GEMINI-REPOS-MAP.md)
+- Constraints de qualidade para agentes: [CONSTRAINTS.md](CONSTRAINTS.md)
+
 ## Forks
 
 `langgraph`, `litellm`, `llama.cpp`, `whisper.cpp`, `omi` e os demais forks sob a org são **upstream de terceiros**. Dependência, quando existir, fica no `requirements`. **Não programe features do YBY nesses forks** e não copie o código deles para cá.

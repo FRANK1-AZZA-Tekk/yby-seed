@@ -22,9 +22,21 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bghp_[A-Za-z0-9]{20,}\b"),
     re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"),
     re.compile(r"\bOR_[A-Za-z0-9]{16,}\b"),
+    re.compile(r"\btvly-[A-Za-z0-9_-]{8,}\b"),
+    # Prefixo amplo de env vars (TAVILY_, MQTT_, DATABASE_, REDIS_, *_DSN, *_URL com senha).
     re.compile(
-        r"(?i)\b((?:YBY_|OPENROUTER_|XAI_|OPENAI_|ANTHROPIC_|AWS_|GITHUB_)?"
-        r"(?:API_KEY|TOKEN|SECRET|PASSWORD|PASSWD))\s*=\s*([^\s]+)"
+        r"(?i)\b((?:YBY_|OPENROUTER_|XAI_|OPENAI_|ANTHROPIC_|AWS_|GITHUB_|TAVILY_|"
+        r"MQTT_|DEEPGRAM_|HF_|HUGGINGFACE_)?"
+        r"(?:API_KEY|TOKEN|SECRET|PASSWORD|PASSWD|DSN))\s*=\s*([^\s]+)"
+    ),
+    re.compile(
+        r"(?i)\b((?:DATABASE_URL|YBY_DATABASE_URL|YBY_PGVECTOR_DSN|YBY_REDIS_URL|"
+        r"REDIS_URL|MQTT_PASSWORD|MQTT_USERNAME))\s*=\s*([^\s]+)"
+    ),
+    # Credenciais embutidas em URLs: scheme://user:password@host
+    re.compile(
+        r"(?i)\b((?:postgres(?:ql)?|mysql|mongodb|redis|amqp|mqtt)s?)://"
+        r"([^:\s/@]+):([^@\s/]+)@"
     ),
 )
 
@@ -84,6 +96,15 @@ def sanitize_text_with_count(text: str) -> SanitizeTextResult:
 
 def _replace_match(match: re.Match[str]) -> str:
     matched = match.group(0)
+
+    # URL com user:password@ → preserva scheme://user:[REDACTED]@
+    url_cred = re.match(
+        r"(?i)^((?:postgres(?:ql)?|mysql|mongodb|redis|amqp|mqtt)s?)://"
+        r"([^:\s/@]+):([^@\s/]+)@",
+        matched,
+    )
+    if url_cred:
+        return f"{url_cred.group(1)}://{url_cred.group(2)}:{REDACTED}@"
 
     if "=" in matched:
         prefix, _, _ = matched.partition("=")

@@ -4,7 +4,7 @@ A memória do YBY é uma pasta de notas Markdown, no formato de um vault Obsidia
 
 - Template estrutural do cofre (O1): [yby-vault-template/](yby-vault-template/).
 - Indexação semântica híbrida do vault (O2, fora do `ask`): `src/yby/obsidian_rag/` — parser Obsidian + store em memória por padrão; PostgreSQL/`pgvector` só com `YBY_PGVECTOR_DSN` ou `YBY_DATABASE_URL` e extra opcional `mesh`. Ver testes em `tests/yby/test_obsidian_rag.py`.
-- Cockpit PhoneBox (O3, fora do `ask`): `src/yby/cockpit/` — `GET /api/v1/cockpit/status` e `POST /api/v1/cockpit/webhook` (`capture_inbox`, `trigger_reindex`, `publish_mqtt` sob `yby/cockpit/`). Token opcional `YBY_COCKPIT_TOKEN`; preferir bind localhost em produção. Ver `tests/yby/test_cockpit_phonebox.py`. Wireframes/tokens UI (docs U0/U1, sem SPA): [ui/README.md](ui/README.md).
+- Cockpit PhoneBox (O3, fora do `ask`): `src/yby/cockpit/` — `GET /api/v1/cockpit/status` e `POST /api/v1/cockpit/webhook` (`capture_inbox`, `trigger_reindex`, `publish_mqtt` sob `yby/cockpit/`). Token opcional `YBY_COCKPIT_TOKEN`; preferir bind localhost em produção. Ver `tests/yby/test_cockpit_phonebox.py`. UI: SPA mínima em [`ui/cockpit/`](../ui/cockpit/); SoT de design [ui/DESIGN.md](ui/DESIGN.md) (monócromo U0).
 - `YBY_VAULT_PATH` aponta para essa pasta.
 - `python yby.py note "titulo" "texto"` grava a nota.
 - `python yby.py recall "consulta"` busca por palavra-chave no índice local (`.yby/index.json`).

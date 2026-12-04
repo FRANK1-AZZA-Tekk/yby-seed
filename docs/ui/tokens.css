@@ -1,7 +1,7 @@
 /*
- * YBY UI tokens — draft U1 (documental).
- * Nao importado pelo runtime. Espelha a paleta do yby-watch.
- * Uso futuro: SPA cockpit (U2+) apos aceite + auditoria.
+ * YBY UI tokens — espelho documental (DESIGN.md + yby-watch YBY_HEX_*).
+ * SPA consome cópia em ui/cockpit/src/styles/tokens.css.
+ * Manter sync manual até Style Dictionary (futuro).
  */
 
 :root {
@@ -23,9 +23,12 @@
   --yby-space-2: 10px;
   --yby-space-3: 28px;
   --yby-space-4: 48px;
-  --yby-touch-min: 44px;
+  --yby-touch-min: 48px;
   --yby-radius: 2px;
+  --yby-focus-ring: 2px solid var(--yby-color-fg);
+  --yby-focus-offset: 2px;
   --yby-watch-screen: 240px;
+  --yby-watch-touch-min: 44px;
 
   /* Type */
   --yby-font-display: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -44,7 +47,7 @@
   --yby-shadow: none;
 }
 
-/* Utility sketches (nao usadas no runtime) */
+/* Utility sketches (documentais) */
 .yby-surface {
   background: var(--yby-color-bg);
   color: var(--yby-color-fg);
@@ -58,6 +61,11 @@
   color: var(--yby-color-fg);
   font-family: var(--yby-font-body);
   font-size: var(--yby-text-sm);
+}
+
+.yby-btn:focus-visible {
+  outline: var(--yby-focus-ring);
+  outline-offset: var(--yby-focus-offset);
 }
 
 .yby-btn-primary {
@@ -78,4 +86,10 @@
   color: var(--yby-color-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yby-btn {
+    transition: none;
+  }
 }

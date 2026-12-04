@@ -13,7 +13,6 @@ O que ele faz:
     3. Salva backup com data/hora
 """
 
-import os
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -60,7 +59,7 @@ def create_backup(pdfs, backup_folder):
             zipf.write(pdf, pdf.name)
             print(f"  ✅ Adicionado: {pdf.name}")
     
-    print(f"\n✅ Backup criado com sucesso!")
+    print("\n✅ Backup criado com sucesso!")
     print(f"📁 Local: {backup_file}")
     print(f"📊 Tamanho: {backup_file.stat().st_size / 1024:.2f} KB")
 

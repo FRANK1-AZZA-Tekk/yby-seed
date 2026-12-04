@@ -9,6 +9,12 @@ metadata:
   layer: "camada-6"
 ---
 
+## Definition of Done
+
+- Achados S1–S4 listados com evidência (diff, log, caminho) — “parece certo” não basta.
+- Sem approve implícito; confirmação humana explícita quando S1 exigir.
+- Alinhado a [CONSTRAINTS.md](../../../docs/CONSTRAINTS.md).
+
 ## Objetivo
 
 Conduzir auditorias determinísticas e rastreáveis de conformidade contra as regras **S1**, **S2**, **S3** e **S4** da constituição `1.1.0` em `.specify/memory/constitution.md`, aplicando a filosofia **Function over Form** (bloqueios objetivos baseados em evidência, sem burocracia superficial) e garantindo alinhamento às decisões `D3` e `D12` de `DECISIONS.md` e, quando aplicável, à especificação `specs/001-os-checklist-offline/spec.md`.
