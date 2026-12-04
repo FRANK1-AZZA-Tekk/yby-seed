@@ -4,33 +4,62 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-04 (onda 2 — #121 close() CLI).
+**Atualizado:** 2026-12-04 (H1 housekeeping — pós #221).
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | #121: `close()` previsível em `yby ask` / `listen` / `agent --local` sem mascarar `SystemExit`/`KeyboardInterrupt`. |
-| **Branch** | `cursor/ask-agent-close-121-ffaa` |
-| **Validação local** | `ruff check .`; pytest focado + suíte completa (ver PR). |
-| **Pendência real** | Merge só com aprovação explícita; issue #121 permanece aberta até merge. |
-| **Próxima sugerida** | Após merge #121: backlog docs/stubs ou R6–R12 com aceite por item. |
+| **Tarefa desta linha** | H1: fechar housekeeping #120/#42; alinhar Retomada a `main` @ `a42d03c`; esclarecer R6–R12 **sem** iniciar. |
+| **Branch** | `main` @ `a42d03c` (docs desta linha: `cursor/h1-housekeeping-ffaa`) |
+| **Validação local** | `ruff` limpo; `pytest` **1411 passed**, 3 skipped (VM pós-#221). |
+| **Pendência real** | Fechamento humano de #120/#42 no GitHub (agente: 403 em comentário/close); smokes Ollama/OpenRouter no **PC Hub** (H2). |
+| **Próxima sugerida** | H2 smokes PC Hub → H3 robustez PR-4…PR-7 → H4 security path (ficha). R6–R12 só com aceite **por item**. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
+
+### Housekeeping (esta onda)
+
+| Item | Estado |
+|------|--------|
+| #221 / #121 `close()` CLI | Mergeado em `main` @ `a42d03c` |
+| #120 A01+A02 | Validação local **PASS** em `a42d03c` (A01/A02 já ancestrais de main; cherry-pick N/A). Issue: fechar com comentário preparado. |
+| #42 FinOps | Código S0–S5 em `main` ([CLOUD_USAGE_SPEC](docs/CLOUD_USAGE_SPEC.md)); opcional `prompt_hash` fora do escopo. Issue: fechar housekeeping. |
+| R6–R12 | Esclarecidos abaixo — **não iniciados** nesta onda |
+
+---
+
+## R6–R12 — status e ordem (não executar sem aceite)
+
+Origem: auditoria cross-repo (canvas). **Não** há spec numerada canônica em `docs/`; esta tabela é o esclarecimento operacional. Backlog formal de robustez no seed: [ROBUSTNESS-SCAN](docs/ROBUSTNESS-SCAN.md) PR-4…PR-7 (ondas H3).
+
+| ID | Título | Repo SoT | Status @ H1 | Ordem se autorizado |
+|----|--------|----------|-------------|---------------------|
+| **R6** | Mapa canônico de routing (`ask` SoT vs malha D15) | yby-seed (`src/README`, `docs/DEV`, `LAYER_ADMISSION`) | **Pendente** — dual-path documentado, tabela SoT incompleta | 1º entre R restantes (baixo risco, só docs) |
+| **R7** | Renome/disclaimer glass → contracts/sim | yby-seed | **Pendente** — disclaimer existe; rename amplo arriscado | Só com aceite explícito |
+| **R8** | Portas Compose vs app + `mqtt_http_url` | yby-core (compose canônico) + refs seed | **Pendente** / parcial fora do seed | Aceite no core; seed só links |
+| **R9** | Reclassificar risco LOW com side-effects (HITL) | yby-core | **Pendente** | Aceite no core |
+| **R10** | Defaults `accent_color` → U0 (compat legado) | yby-seed (+ contratos) | **Feito** na consolidação (#220) — default U0; legado `#00FF66` na leitura | — |
+| **R11** | Sync tokens docs↔SPA (sem Style Dictionary) | yby-seed (`scripts/`, `docs/ui`, `ui/cockpit`) | **Pendente** | P2; após R6 se ainda necessário |
+| **R12** | Alias/rename `yby_core` → scout/ext | yby-seed | **Feito** como `yby_scout` (#220) — sem colisão com repo core | — |
+
+**Regra:** nenhum R6–R12 inicia sem frase explícita de autorização por item. H1 **não** executa nenhum.
+
+---
 
 ## Checklist de aceite do núcleo (consolidado)
 
-**Base documentada:** `main` @ `69e841e` (PR #155). Itens verificados introduzidos em #123–#127; camadas posteriores no [índice do histórico](docs/HISTORY.md#índice-de-camadas-sem-seção-própria).
+**Base documentada:** `main` @ `a42d03c` (pós #221). Itens verificados em ondas anteriores; camadas no [índice do histórico](docs/HISTORY.md#índice-de-camadas-sem-seção-própria).
 
 ### Verificado (sem provedor real)
 
 | Item | Evidência |
 |------|-----------|
-| Gates | `make check`: doctor + ruff + pytest (última referência VM: **728 passed**, 1 skipped após #155; ver [ROBUSTNESS-SCAN](docs/ROBUSTNESS-SCAN.md#skips-conhecidos-pytest--rs)) |
-| CLI offline | `note`/`recall`/`gate`/`run`; `ask` sem Ollama → exit 1 + aviso D12 (não é aceite Ollama) |
-| Motor / HTTP lifecycle | `yby ask` → `HybridEngine.close()` (#125); `yby agent --local` → `OllamaProvider.close()` (#126) |
-| Nuvem (código) | `max_tokens` no POST + env `YBY_CLOUD_MAX_OUTPUT_TOKENS` (padrão 512, #127); cache cloud inclui o limite na chave |
-| OpenRouter (config) | Template `.env.example` + secção em `docs/DEV.md` — **sem** chamada real neste repositório/VM |
-| Núcleo **não** fechado | Dois smokes no PC abaixo |
+| Gates | `ruff` + `pytest` (VM pós-#221: **1411 passed**, 3 skipped — assist_voice / Ollama off / Pillow) |
+| CLI offline | `note`/`recall`/`gate`/`run`; `ask` sem Ollama → exit 1 + aviso D12 |
+| Motor / HTTP lifecycle | `close()` em ask/listen/agent; #121 preserva `SystemExit`/`KeyboardInterrupt` |
+| Nuvem (código) | FinOps S0–S5 (#42 stack); `max_tokens`; confirm TTY; sem failover Ollama→nuvem / OpenRouter→Grok |
+| OpenRouter (config) | `.env.example` + `docs/DEV.md` — **sem** chamada real nesta VM |
+| Núcleo **não** fechado | Dois smokes no PC abaixo (**H2**) |
 
-### Pendente — smoke 1: Ollama (PC)
+### Pendente — smoke 1: Ollama (PC) — H2
 
 | | |
 |---|---|
@@ -40,7 +69,7 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 | Aceite | `exit 0`; stderr `modelo: local qwen2.5-coder:3b` (ou `YBY_LOCAL_MODEL`); resposta em stdout |
 | Rejeitar como aceite | Falha D12 / `provider none` — comportamento esperado **sem** Ollama, já validado na VM |
 
-### Pendente — smoke 2: OpenRouter (PC; aprovação humana)
+### Pendente — smoke 2: OpenRouter (PC; aprovação humana) — H2
 
 | | |
 |---|---|
