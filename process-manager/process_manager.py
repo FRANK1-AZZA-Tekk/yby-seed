@@ -6,7 +6,6 @@ Gerencia subprocessos Python persistentes (automações) criados via NL2Code.
 
 import subprocess
 import sqlite3
-import json
 import time
 import signal
 import sys

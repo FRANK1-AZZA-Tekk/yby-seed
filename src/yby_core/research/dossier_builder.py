@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import re
@@ -123,12 +124,21 @@ class EvidenceDossierBuilder:
         if not offgrid:
             candidates.extend(await self._fetch_online_candidates(topic, limit=cap))
 
-        query_embedding = await self.embedder.embed(topic)
-        similar = await self.repository.search_similar_sources(query_embedding, limit=cap)
+        similar: list[SourceRecord] = []
+        try:
+            query_embedding = await self.embedder.embed(topic)
+            similar = await self.repository.search_similar_sources(
+                query_embedding, limit=cap
+            )
+        except Exception as exc:  # noqa: BLE001 — offline/local docs ainda funcionam
+            logger.warning(
+                "embed/pgvector indisponível no dossiê (%s) — só docs locais",
+                type(exc).__name__,
+            )
         for record in similar:
             candidates.append(self._from_source_record(record, score=record.score or 0.0))
 
-        candidates.extend(self._scan_local_docs(topic, limit=cap))
+        candidates.extend(await asyncio.to_thread(self._scan_local_docs, topic, limit=cap))
 
         merged = self._merge_rank(candidates, limit=cap)
         numbered = self._number_sources(merged)

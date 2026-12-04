@@ -88,7 +88,12 @@ class OllamaEmbedder:
 
         resp = requests.post(
             f"{self.base_url}/api/embeddings",
-            json={"model": self.model, "prompt": text},
+            json={
+                "model": self.model,
+                "prompt": text,
+                "keep_alive": "0",
+                "options": {"num_gpu": 0},
+            },
             timeout=self.timeout,
         )
         resp.raise_for_status()

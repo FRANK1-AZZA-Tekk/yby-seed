@@ -24,7 +24,7 @@ COUNTRY = "BR"
 def get_weather_tomorrow():
     """Consulta previsão do tempo para amanhã"""
     
-    url = f"http://api.openweathermap.org/data/2.5/forecast"
+    url = "http://api.openweathermap.org/data/2.5/forecast"
     params = {
         "q": f"{CITY},{COUNTRY}",
         "appid": API_KEY,

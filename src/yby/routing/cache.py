@@ -97,6 +97,18 @@ class RedisCacheBackend:
         except Exception:  # noqa: BLE001
             return False
 
+    async def aclose(self) -> None:
+        client = self._client
+        self._client = None
+        if client is None:
+            return
+        close = getattr(client, "aclose", None) or getattr(client, "close", None)
+        if close is None:
+            return
+        result = close()
+        if hasattr(result, "__await__"):
+            await result
+
 
 class NodeHealthTracker:
     """Circuit-breaker leve para nós da malha (ex.: PC Hub em manutenção -> Xiaomi 12)."""

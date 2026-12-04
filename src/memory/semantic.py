@@ -194,7 +194,13 @@ class OllamaEmbeddingClient:
         try:
             response = client.post(
                 batch_url,
-                json={"model": self.model, "input": texts},
+                json={
+                    "model": self.model,
+                    "input": texts,
+                    # Tier 1: embeddings na CPU; não retenha o modelo na VRAM.
+                    "keep_alive": "0",
+                    "options": {"num_gpu": 0},
+                },
                 timeout=self.timeout,
             )
         except requests.RequestException as exc:
@@ -234,7 +240,12 @@ class OllamaEmbeddingClient:
             try:
                 response = client.post(
                     legacy_url,
-                    json={"model": self.model, "prompt": text},
+                    json={
+                        "model": self.model,
+                        "prompt": text,
+                        "keep_alive": "0",
+                        "options": {"num_gpu": 0},
+                    },
                     timeout=self.timeout,
                 )
             except requests.RequestException as exc:

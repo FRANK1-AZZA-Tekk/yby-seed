@@ -46,6 +46,7 @@ YBY_KEYWORDS: tuple[str, ...] = (
 )
 
 MAX_CONCURRENT_FETCHES = 5
+MAX_HTML_BYTES = 1_500_000  # ~1.5MB — evita HTML gigante em RAM na coleta
 GITHUB_API = "https://api.github.com"
 
 OffgridChecker = Callable[..., Awaitable[bool]]
@@ -160,15 +161,20 @@ class RadarHarvester:
             logger.info("OFFGRID_MODE ativo — harvest externo ignorado")
             return []
 
-        candidates = await self._collect_candidates(limit_per_source=limit_per_source)
-        results: list[SourceRecord] = []
-        async with asyncio.TaskGroup() as tg:
-            tasks = [tg.create_task(self._ingest_candidate(c)) for c in candidates]
-        for task in tasks:
-            record = task.result()
-            if record is not None:
-                results.append(record)
-        return results
+        try:
+            candidates = await self._collect_candidates(limit_per_source=limit_per_source)
+            results: list[SourceRecord] = []
+            # Semáforo único serializa fetch+embed (evita N embeddings simultâneos na 1650).
+            async with asyncio.TaskGroup() as tg:
+                tasks = [tg.create_task(self._ingest_candidate(c)) for c in candidates]
+            for task in tasks:
+                record = task.result()
+                if record is not None:
+                    results.append(record)
+            return results
+        finally:
+            if self._owns_client:
+                await self.aclose()
 
     async def _collect_candidates(self, *, limit_per_source: int) -> list[dict[str, Any]]:
         client = await self._client()
@@ -332,40 +338,48 @@ class RadarHarvester:
 
     async def _ingest_candidate(self, candidate: dict[str, Any]) -> SourceRecord | None:
         url = str(candidate["url"])
-        try:
-            content_md = str(candidate.get("content_md") or "")
-            if candidate.get("needs_fetch"):
-                client = await self._client()
-                async with self._semaphore:
+        async with self._semaphore:
+            try:
+                content_md = str(candidate.get("content_md") or "")
+                if candidate.get("needs_fetch"):
+                    client = await self._client()
                     resp = await client.get(url)
-                if resp.status_code >= 400:
-                    summary = str(candidate.get("summary") or "")
-                    content_md = summary or str(candidate.get("title") or url)
-                else:
-                    ctype = (resp.headers.get("content-type") or "").casefold()
-                    if "html" in ctype or resp.text.lstrip().startswith("<"):
-                        content_md = html_to_markdown(resp.text, url=url)
+                    if resp.status_code >= 400:
+                        summary = str(candidate.get("summary") or "")
+                        content_md = summary or str(candidate.get("title") or url)
                     else:
-                        content_md = resp.text.strip()
-                    if not content_md:
-                        content_md = str(candidate.get("summary") or candidate.get("title") or url)
+                        raw = resp.content[:MAX_HTML_BYTES]
+                        text = raw.decode(resp.encoding or "utf-8", errors="replace")
+                        ctype = (resp.headers.get("content-type") or "").casefold()
+                        if "html" in ctype or text.lstrip().startswith("<"):
+                            content_md = html_to_markdown(text, url=url)
+                        else:
+                            content_md = text.strip()
+                        if not content_md:
+                            content_md = str(
+                                candidate.get("summary") or candidate.get("title") or url
+                            )
 
-            if not content_md.strip():
+                if not content_md.strip():
+                    return None
+
+                # Truncar persistência também (16k chars) — Function Over Form / RAM.
+                content_md = content_md[:16_000]
+                embedding = await self.embedder.embed(content_md[:8000])
+                source = SourceCreate(
+                    url=url,
+                    domain=str(candidate.get("domain") or _domain_of(url)),
+                    trust_tier=int(candidate.get("trust_tier") or 2),
+                    title=str(candidate.get("title") or None) or None,
+                    content_md=content_md,
+                )
+                record, _outcome = await self.repository.upsert_source(
+                    source, embedding=embedding
+                )
+                return record
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("ingest falhou para %s: %s", url, type(exc).__name__)
                 return None
-
-            embedding = await self.embedder.embed(content_md[:8000])
-            source = SourceCreate(
-                url=url,
-                domain=str(candidate.get("domain") or _domain_of(url)),
-                trust_tier=int(candidate.get("trust_tier") or 2),
-                title=str(candidate.get("title") or None) or None,
-                content_md=content_md,
-            )
-            record, _outcome = await self.repository.upsert_source(source, embedding=embedding)
-            return record
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("ingest falhou para %s: %s", url, type(exc).__name__)
-            return None
 
     async def aclose(self) -> None:
         if self._owns_client and self._http_client is not None:

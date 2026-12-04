@@ -91,10 +91,13 @@ async def mqtt_listener(queue: asyncio.Queue[Any]) -> None:
     # Conectar e manter ativo até cancelamento do lifespan
     started = False
     try:
-        client.connect(
-            host=settings.MQTT_BROKER_HOST,
-            port=settings.MQTT_BROKER_PORT,
-            keepalive=60,
+        # connect() do Paho é bloqueante — fora do event loop.
+        await asyncio.to_thread(
+            lambda: client.connect(
+                host=settings.MQTT_BROKER_HOST,
+                port=settings.MQTT_BROKER_PORT,
+                keepalive=60,
+            )
         )
         client.loop_start()
         started = True
@@ -176,6 +179,9 @@ def enqueue_mqtt_payload(
         logger.debug("iot_mqtt_gateway_loop_closed")
 
 
+_MAX_MQTT_PAYLOAD_BYTES = 256_000
+
+
 def on_message(client, userdata, msg) -> None:
     """
     Callback: mensagem recebida (thread do Paho).
@@ -187,12 +193,28 @@ def on_message(client, userdata, msg) -> None:
     loop: asyncio.AbstractEventLoop = userdata["loop"]
 
     try:
-        data = json.loads(msg.payload.decode("utf-8"))
+        raw = msg.payload or b""
+        if len(raw) > _MAX_MQTT_PAYLOAD_BYTES:
+            logger.warning(
+                "iot_mqtt_gateway_payload_too_large",
+                extra={"size": len(raw), "topic": getattr(msg, "topic", "")},
+            )
+            return
+        topic = str(getattr(msg, "topic", "") or "")
+        if not topic.startswith("yby/"):
+            logger.warning("iot_mqtt_gateway_topic_rejected", extra={"topic": topic})
+            return
+        data = json.loads(raw.decode("utf-8"))
         if not isinstance(data, dict):
             logger.warning("iot_mqtt_gateway_invalid_payload_type")
             return
+        # Soft schema: telemetria tipada exige device_id; demais tópicos yby/* passam.
+        if topic.startswith("yby/telemetry") or "device_id" in data:
+            if not str(data.get("device_id", "")).strip():
+                logger.warning("iot_mqtt_gateway_missing_device_id", extra={"topic": topic})
+                return
         data["_metadata"] = {
-            "topic": msg.topic,
+            "topic": topic,
             "qos": msg.qos,
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }

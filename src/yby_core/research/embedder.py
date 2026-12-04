@@ -48,6 +48,8 @@ class CpuOllamaEmbedder:
             json={
                 "model": self.model,
                 "prompt": text,
+                # CPU-only + unload rápido: libera GTX 1650 4GB para LLMs.
+                "keep_alive": "0",
                 "options": {"num_gpu": 0},
             },
         )
