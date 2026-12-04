@@ -4,16 +4,16 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-11-30 (harness de benchmark local; sem Ollama nesta VM, nenhum número medido).
+**Atualizado:** 2026-12-04 (diagnóstico + correção mínima design/governança).
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | **Benchmark local no PC Hub** — harness `scripts/bench_local.py` (stdlib, local-only, loopback) + `tests/test_bench_local.py` (offline) + [docs/benchmarks/](docs/benchmarks/README.md). Cenários: `ask` curto, `ask` com recall, dois pedidos simultâneos, `make test-eval`, `make test-rag`. Parecer desta VM: **BASELINE_BLOCKED** (Ollama inacessível, sem GPU; relatório `docs/benchmarks/baseline-blocked-d1371f0.json`). Nenhum modelo baixado, nenhum runtime instalado. Branch `cursor/benchmark-local-harness-9bc7`. |
-| **`main` remoto (base)** | `d1371f0468fc935f738aabd62bd39f5d4b2f760f`. |
-| **Validação local** | `make doctor` PASS; `make lint` OK; `make test` **1112 passed, 2 skipped**; `tests/test_bench_local.py` 19 passed. Harness executado sem Ollama: exit 2, `BASELINE_BLOCKED`. CI: consultar no SHA final do PR. |
-| **WIP / stash** | OID `1688e8117cc7669a54f95c9d38b479c82cdc2dfa` **não existe nesta VM** (`git stash list` vazio); nenhum comando de stash executado. Se existir em outra máquina, segue preservado lá. |
-| **Pendência real** | (1) Aceite do núcleo no PC Hub: smokes Ollama e OpenRouter do [checklist](#checklist-de-aceite-do-núcleo-consolidado), não executados nesta VM. (2) Lacunas de cobertura de `src/gateway` e `src/rag` (item A11 de [AUDIT-REPORT.md](docs/AUDIT-REPORT.md)), fora do núcleo. (3) Backlog P0 do [ROADMAP.md](ROADMAP.md) ("loop controlado", "contratos de tools") parece implementado em `src/agent_loop`, mas não foi conferido contra os critérios de aceite. (4) Decisão do dono sobre as recomendações de [LAYER_ADMISSION.md](docs/LAYER_ADMISSION.md#6-classificação-das-camadas-existentes) (congelar/arquivar). (5) Registro persistente de operações e integração no `ToolRegistry`, só junto da primeira tool mutável (ficha própria). (6) Avaliação: modo local real (mesmo conjunto contra Ollama no PC Hub, latência real) exige aprovação; classificar a nova frente `evals/` em LAYER_ADMISSION. |
-| **Próxima sugerida** | Rodar `python scripts/bench_local.py --out docs/benchmarks/baseline-pc-hub-<sha7>.json` no PC Hub e então decidir: comparar com oMLX 0.8.4 (exige autorização) ou otimizar o gargalo medido. Demais itens: smokes no PC Hub; canal local de aprovação na CLI; Glass G1b; OpenCode O1 — todas exigem aprovação. |
+| **Tarefa desta linha** | Plano diagnóstico: merge #215 (DESIGN.md) + #216 (mapa Gemini); PR fronteira Zero green vs U0; merge #214; gate S1 no scout #213. |
+| **`main` remoto (base)** | pós-#216 (`c480f76…`); DESIGN.md + touch 48 + a11y no cockpit. |
+| **Validação local** | `make doctor` PASS; `make lint` OK; `make test` **1394 passed, 3 skipped**; Vitest cockpit **5 passed**. |
+| **Housekeeping issues** | Token do agente **sem write** em issues (403). Fechar manualmente: **#121** (close já #125/#126), **#120** (A01+A02 mergeados), **#42** (FinOps no main). **#25** permanece aberta (roadmap). |
+| **Pendência real** | (1) Merge #214 após gates. (2) #213 só após HITL/dry-run + OFFGRID. (3) Smokes Ollama/OpenRouter no PC Hub. |
+| **Próxima sugerida** | Concluir C4/C5 do plano; dono fecha #121/#120/#42. |
 
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
