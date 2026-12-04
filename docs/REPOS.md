@@ -12,11 +12,15 @@ Guia prático de comandos e pastas: [DEV.md](DEV.md).
 |---|---|---|
 | [YBY](https://github.com/FRANK1-AZZA-Tekk/YBY) | Produto, visão, ADRs de fronteira | Docs de produto |
 | [yby-core](https://github.com/FRANK1-AZZA-Tekk/yby-core) | Compose canônico, ADRs de stack, orch `app/` | Infra + HITL orch |
-| **yby-seed** (este) | CLI `ask`, safety, vault, voz local, hub | Runtime v1 |
+| **yby-seed** (este) | CLI `ask`, safety, vault, voz local, **hub Watch** | Runtime v1 |
 | [yby-watch](https://github.com/FRANK1-AZZA-Tekk/yby-watch) | Firmware T-Watch S3 Plus | Hardware (contratos hub: [WATCH_CONTRACTS.md](WATCH_CONTRACTS.md), D16) |
 | [yby-seed-local](https://github.com/FRANK1-AZZA-Tekk/yby-seed-local) | Benchmarks Ollama / evidência | Ops pessoal (não produto) |
 
 Integração entre canônicos: **links + contratos** (API/MQTT/processo). Sem submódulos e sem dump de árvore nesta onda (D7).
+
+**Compose:** SoT = [yby-core](https://github.com/FRANK1-AZZA-Tekk/yby-core). O `docker-compose.yml` deste repo é **opcional** (RAG/mesh) e **não** canônico. Colisão típica: Qdrant `:6333` e proxy cockpit `:8000` vs SurrealDB do core — ver [yby-core compose-canonico](https://github.com/FRANK1-AZZA-Tekk/yby-core/blob/main/docs/compose-canonico.md).
+
+**Nome:** o pacote Python `src/yby_core/` (radar/scout) **não** é o repositório yby-core — renomeado para `src/yby_scout/` na consolidação.
 
 ### ADRs — duas árvores
 

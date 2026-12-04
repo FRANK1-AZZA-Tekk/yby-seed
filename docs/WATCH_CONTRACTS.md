@@ -35,6 +35,17 @@ Este documento é a especificação canônica dos **contratos hub-side**. Não a
 | `yby/nodes/twatch/telemetry` | `TOPIC_TWATCH_TELEMETRY` | Watch → Hub | `TWatchTelemetry` |
 | `yby/nodes/twatch/voice` | `TOPIC_TWATCH_VOICE` | Watch → Hub | `TWatchVoiceEnvelope` |
 
+### 2.1 Aliases legados (não SoT)
+
+| Alias legado | Equivalente canônico | Quem ainda pode emitir |
+|---|---|---|
+| `yby/watch/vibrate` | `yby/nodes/twatch/cmd` com `command=haptic_pulse` | yby-core `vibrate_watch` (ponte → canônico) |
+| `yby/watch/*` (genérico) | `yby/nodes/twatch/*` | Evitar em código novo |
+
+SoT de payloads/tópicos = este documento + `src/yby/audio/schemas.py`. O orch LangGraph em **yby-core** deve publicar no canônico; aliases só com dual-publish transitório documentado.
+
+Cockpit MQTT (`yby/cockpit/*`) é árvore **separada** (UI PhoneBox) — não misturar com Watch.
+
 ---
 
 ## 3. Escolhas arquiteturais (1A–6A)
