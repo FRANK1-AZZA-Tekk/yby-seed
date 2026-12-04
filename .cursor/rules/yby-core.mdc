@@ -10,16 +10,30 @@ Complementa `AGENTS.md`, `.cursor/rules/yby.mdc`, `.cursor/rules/yby-seed.mdc` e
 
 ## Formato Canônico (Obsidian Flavored Markdown)
 
-- Sempre consultar e registrar decisões arquiteturais, especificações determinísticas (`YBY-Spec`) e documentação de hardware no formato **Obsidian Flavored Markdown** (`.md`), tomando como referência estrutural o template em `docs/yby-vault-template/`.
-- Toda nota técnica, spec ou ficha de hardware deve conter **frontmatter YAML padronizado** (ex.: `spec_id`, `target_node`, `status`, `offline_ready`, `ui_palette`, `tags`) e conectar conceitos relacionados via **wikilinks** (`[[...]]`).
-- Notas de especificação devem seguir o padrão `docs/yby-vault-template/01-specs/TEMPLATE_YBY_SPEC.md`, mantendo compatibilidade com `obsidian-markdown` e `knap` antes de compilar qualquer código ou PWA em `src/yby_machine/`.
+- Sempre consultar e registrar decisões arquiteturais, especificações determinísticas (`YBY-Spec`) e documentação de hardware no formato **Obsidian Flavored Markdown** (`.md`), tomando como referência estrutural o template em `docs/yby-vault-template/` ([README](../../docs/yby-vault-template/README.md)).
+- Toda nota técnica, spec ou ficha de hardware deve conter **frontmatter YAML padronizado** — contrato em `docs/yby-vault-template/FRONTMATTER.md` (ex.: `spec_id`, `target_node`, `status`, `offline_ready`, `tags`; clippings: `title`/`author`/`source`/`published`) e conectar conceitos via **wikilinks** (`[[...]]`).
+- Notas de especificação: `docs/yby-vault-template/01-specs/TEMPLATE_YBY_SPEC.md`. Clippings: `00-inbox/TEMPLATE_CLIPPING.md`. Journal/review: `05-journal/TEMPLATE_REVIEW_ANUAL.md` (pessoal — fora do RAG/Mem0 por padrão).
+- Compatibilidade com `obsidian-markdown` e `knap` antes de compilar código/PWA em `src/yby_machine/`.
+
+## Modelo de pastas (cofre antes de skills)
+
+Ordem: **Camada 1 (vault)** estável → depois skills Obsidian / Defuddle. Não gerar notas fora destas pastas sem atualizar o README do template.
+
+| Pasta | Destino |
+|---|---|
+| `00-inbox/` | Capturas / clippings |
+| `01-specs/` | YBY-Spec |
+| `02-architecture/` | Canvas / topologia |
+| `03-hardware/` | Bases + nós |
+| `04-Evolucao/` | Evolução |
+| `05-journal/` | Reviews pessoais (não indexar por padrão) |
 
 ## Uso Obrigatório das Obsidian Skills
 
 - Ao criar ou editar notas no cofre ou no template do cofre, utilizar a skill **`obsidian-markdown`** (frontmatter YAML válido, wikilinks `[[alvo]]`, embeds `![[...]]`, callouts `> [!info]` e propriedades limpas).
 - Ao criar ou atualizar painéis tabulares, inventários de hardware ou listas dinâmicas `.base` (como `docs/yby-vault-template/03-hardware/INVENTARIO_NOS_YBY.base`), utilizar a skill **`obsidian-bases`** garantindo YAML válido com `filters`, `properties` e `views`.
 - Ao criar ou atualizar diagramas de topologia da malha YBY `.canvas` (como `docs/yby-vault-template/02-architecture/TOPOLOGIA_MALHA_YBY.canvas`), utilizar a skill **`json-canvas`** produzindo JSON Canvas 1.0 válido (`nodes` e `edges`).
-- Quando houver automação de cofre, captura web ou sincronização headless, priorizar **`obsidian-cli`**, **`obsidian-headless`**, **`defuddle`** e **`knap`** sobre scripts ad hoc.
+- Quando houver automação de cofre, captura web ou sincronização headless, priorizar **`obsidian-cli`**, **`obsidian-headless`**, **`defuddle`** e **`knap`** sobre scripts ad hoc — **sempre** respeitando D12/HITL; Defuddle não entra no path `ask` sem política explícita (`docs/MEMORY.md`).
 
 ## Regra Local-First (Malha YBY)
 
