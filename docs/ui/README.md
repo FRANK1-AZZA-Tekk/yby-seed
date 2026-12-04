@@ -12,6 +12,7 @@ Princípio: **Function over Form**.
 | **U0** | entregue | [U0-screen-map.md](U0-screen-map.md) · [U0-token-inventory.md](U0-token-inventory.md) |
 | **U1** | entregue | [U1-wireframes.md](U1-wireframes.md) · [tokens.json](tokens.json) · [tokens.css](tokens.css) · [assets/](assets/) |
 | **U2+** | SPA mínima | [U2-dependency-audit.md](U2-dependency-audit.md) · código em [`ui/cockpit/`](../../ui/cockpit/) · [U2-validation.md](U2-validation.md) |
+| **A11y** | checklist | [A11Y-CHECKLIST.md](A11Y-CHECKLIST.md) · [chrome-devtools (dev)](../integrations/CHROME-DEVTOOLS-MCP.md) |
 
 ## Decisões travadas (Google design resources → YBY)
 
