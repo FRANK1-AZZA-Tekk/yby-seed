@@ -246,7 +246,7 @@ def ask(
         click.echo(resposta.text)
         _run_auto_memory(texto, resposta.text, no_memory=no_memory)
     finally:
-        engine.close()
+        _close_resource(engine)
 
 
 @cli.command("listen")
@@ -467,13 +467,7 @@ def agent_cmd(
         raise SystemExit(1)
     finally:
         if ollama is not None:
-            try:
-                ollama.close()
-            except Exception as close_exc:
-                primary = sys.exc_info()[1]
-                if primary is not None:
-                    raise primary from close_exc
-                raise
+            _close_resource(ollama)
 
 
 @cli.command()
@@ -731,7 +725,23 @@ def _voice_turn(*, heavy: bool, no_memory: bool = False) -> None:
             voice_config=voice_config,
         )
     finally:
-        engine.close()
+        _close_resource(engine)
+
+
+def _close_resource(resource: Any) -> None:
+    """Chama ``close()`` sem mascarar ``SystemExit``/``KeyboardInterrupt`` pendentes.
+
+    Captura a exceção ativa *antes* do ``close``: dentro de um ``except`` aninhado,
+    ``sys.exc_info()`` aponta para a falha do cleanup, não para a pendente (#121).
+    """
+
+    pending = sys.exc_info()[1]
+    try:
+        resource.close()
+    except Exception as close_exc:
+        if pending is not None:
+            raise pending from close_exc
+        raise
 
 
 if __name__ == "__main__":

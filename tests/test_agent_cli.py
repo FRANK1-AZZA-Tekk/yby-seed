@@ -157,5 +157,8 @@ def test_agent_local_close_falha_preserva_systemexit_de_erro(monkeypatch) -> Non
     result = CliRunner().invoke(cli, ["agent", "tarefa", "--local"])
 
     assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert result.exception.code == 1
     assert _BrokenClose.last is not None
     assert _BrokenClose.last.close_calls == 1
+    assert isinstance(result.exception.__cause__, RuntimeError)

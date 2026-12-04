@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from click.testing import CliRunner
 
-from src.main import cli
+from src.main import _close_resource, cli
 
 
 class _InterruptedEngine:
@@ -45,8 +45,50 @@ def test_ask_fecha_engine_em_keyboard_interrupt(monkeypatch: pytest.MonkeyPatch)
 
     result = CliRunner().invoke(cli, ["ask", "oi"])
 
+    # Click.testing converte KeyboardInterrupt em SystemExit(1).
     assert result.exit_code != 0
     assert engine.close_calls == 1
+
+
+def test_close_resource_preserva_keyboard_interrupt() -> None:
+    class _Broken:
+        def __init__(self) -> None:
+            self.close_calls = 0
+
+        def close(self) -> None:
+            self.close_calls += 1
+            raise RuntimeError("falha no cleanup")
+
+    resource = _Broken()
+    with pytest.raises(KeyboardInterrupt) as caught:
+        try:
+            raise KeyboardInterrupt
+        finally:
+            _close_resource(resource)
+
+    assert resource.close_calls == 1
+    assert isinstance(caught.value.__cause__, RuntimeError)
+
+
+def test_close_resource_preserva_systemexit() -> None:
+    class _Broken:
+        def __init__(self) -> None:
+            self.close_calls = 0
+
+        def close(self) -> None:
+            self.close_calls += 1
+            raise RuntimeError("falha no cleanup")
+
+    resource = _Broken()
+    with pytest.raises(SystemExit) as caught:
+        try:
+            raise SystemExit(2)
+        finally:
+            _close_resource(resource)
+
+    assert caught.value.code == 2
+    assert resource.close_calls == 1
+    assert isinstance(caught.value.__cause__, RuntimeError)
 
 
 def test_listen_fecha_engine_em_keyboard_interrupt(monkeypatch: pytest.MonkeyPatch) -> None:

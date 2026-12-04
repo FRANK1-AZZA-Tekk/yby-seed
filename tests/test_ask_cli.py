@@ -125,6 +125,35 @@ def test_ask_fecha_o_motor_quando_reply_falha(monkeypatch) -> None:
     assert engine.closed is True
 
 
+def test_ask_close_falha_preserva_systemexit(monkeypatch) -> None:
+    class _BrokenClose:
+        def __init__(self) -> None:
+            self.close_calls = 0
+
+        def reply(self, prompt: str, *, explicit_heavy: bool = False) -> EngineReply:
+            return EngineReply(
+                text="",
+                provider="none",
+                model="",
+                reasons=("sem provedor",),
+                notice="sem resposta",
+            )
+
+        def close(self) -> None:
+            self.close_calls += 1
+            raise RuntimeError("falha no cleanup")
+
+    engine = _BrokenClose()
+    monkeypatch.setattr("src.main.build_engine", lambda: engine)
+    result = CliRunner().invoke(cli, ["ask", "oi"])
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert result.exception.code == 1
+    assert engine.close_calls == 1
+    assert isinstance(result.exception.__cause__, RuntimeError)
+
+
 def test_build_engine_falha_nao_chama_close(monkeypatch) -> None:
     closed = {"sim": False}
 

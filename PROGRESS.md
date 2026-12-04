@@ -4,15 +4,15 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-04 (consolidação ecossistema P0–P2).
+**Atualizado:** 2026-12-04 (onda 2 — #121 close() CLI).
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | Consolidação mínima: SoT MQTT, rename `yby_scout`, accent U0, ROUTERS + gate tokens. |
-| **Branch** | `cursor/ecosystem-consolidate-ffaa` |
-| **Validação local** | `ruff` OK; pytest suite completa (após fastapi pin env); `scripts/check_u0_tokens.py` CSS OK. |
-| **Pendência real** | Merge PRs por repo (core/seed/local/YBY); R6–R12 só com aceite por item. |
-| **Próxima sugerida** | Após merge: sync CI watch `YBY_HEX_*` quando clone no workspace. |
+| **Tarefa desta linha** | #121: `close()` previsível em `yby ask` / `listen` / `agent --local` sem mascarar `SystemExit`/`KeyboardInterrupt`. |
+| **Branch** | `cursor/ask-agent-close-121-ffaa` |
+| **Validação local** | `ruff check .`; pytest focado + suíte completa (ver PR). |
+| **Pendência real** | Merge só com aprovação explícita; issue #121 permanece aberta até merge. |
+| **Próxima sugerida** | Após merge #121: backlog docs/stubs ou R6–R12 com aceite por item. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
 ## Checklist de aceite do núcleo (consolidado)
