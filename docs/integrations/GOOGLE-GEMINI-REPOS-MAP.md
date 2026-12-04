@@ -1,5 +1,7 @@
 # Mapa: 16 repos Gemini/Google → YBY
 
+**SoT** deste mapa (seed). Espelho curto no core — não divergir; editar aqui primeiro.
+
 **Status:** documental (sem install em massa, sem mudança de runtime).  
 **Princípio:** Function over Form · offline-first (D12) · Core orquestra / Seed executa / Watch cliente fino.  
 **HITL:** determinístico em código; skills **não** aprovam (`auto_approve: false`).

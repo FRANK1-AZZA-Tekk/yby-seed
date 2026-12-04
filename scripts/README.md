@@ -4,7 +4,7 @@ Paths estáveis na raiz de `scripts/` (Makefile, CI, units systemd e allowlist d
 
 | Domínio | Arquivos | Uso |
 |---|---|---|
-| Doctor / gates | `doctor.py`, `phase-p-check.sh` | `make doctor`; Fase P |
+| Doctor / gates | `doctor.py`, `phase-p-check.sh`, `check_u0_tokens.py` | `make doctor`; Fase P; sync U0 CSS↔watch |
 | Eval | `eval_offline.py`, `eval_rag.py` | `make test-eval` / `test-rag` |
 | Skills | `validate_skills.py` | Validação do catálogo `skills/` |
 | Hub / backup | `install-hub-service.sh`, `yby-hub.service`, `backup-vault.sh`, `yby-vault-backup.*` | Platform D9 |
