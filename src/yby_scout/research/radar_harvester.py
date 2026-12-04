@@ -12,10 +12,10 @@ from urllib.parse import urlparse
 
 import httpx
 
-from src.yby_core.research.embedder import CpuOllamaEmbedder, Embedder
-from src.yby_core.research.extract import html_to_markdown
-from src.yby_core.research.offgrid import is_offgrid_mode
-from src.yby_core.research.repository import ResearchRepository, SourceCreate, SourceRecord
+from src.yby_scout.research.embedder import CpuOllamaEmbedder, Embedder
+from src.yby_scout.research.extract import html_to_markdown
+from src.yby_scout.research.offgrid import is_offgrid_mode
+from src.yby_scout.research.repository import ResearchRepository, SourceCreate, SourceRecord
 
 logger = logging.getLogger(__name__)
 

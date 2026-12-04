@@ -10,13 +10,13 @@ import httpx
 import pytest
 import yaml
 
-from src.yby_core.research.model_scout import ModelScout
-from src.yby_core.routing.dynamic_config import (
+from src.yby_scout.research.model_scout import ModelScout
+from src.yby_scout.routing.dynamic_config import (
     REDIS_ACTIVE_PROFILE_KEY,
     apply_routing_winners,
     build_litellm_dynamic_yaml,
 )
-from src.yby_core.routing.hardware_profiler import (
+from src.yby_scout.routing.hardware_profiler import (
     HardwareProfile,
     compute_memory_budget,
     detect_hardware,
@@ -315,7 +315,7 @@ def test_build_litellm_dynamic_yaml_aliases() -> None:
     )
     budget = compute_memory_budget(profile)
     # winners mínimos via scout sync path: use build after fake winners from seed
-    from src.yby_core.research.model_scout import RouteWinner
+    from src.yby_scout.research.model_scout import RouteWinner
 
     winners = {
         "fast_voice": RouteWinner(
@@ -396,7 +396,7 @@ async def test_apply_default_is_dry_run_without_writes(tmp_path: Path) -> None:
         disk_free_gb=20.0,
     )
     budget = compute_memory_budget(profile)
-    from src.yby_core.research.model_scout import RouteWinner
+    from src.yby_scout.research.model_scout import RouteWinner
 
     winners = {
         "fast_voice": RouteWinner(
@@ -500,7 +500,7 @@ async def test_offgrid_blocks_pull_even_with_allow_pull(tmp_path: Path) -> None:
         disk_free_gb=40.0,
     )
     budget = compute_memory_budget(profile)
-    from src.yby_core.research.model_scout import RouteWinner
+    from src.yby_scout.research.model_scout import RouteWinner
 
     winners = {
         role: RouteWinner(

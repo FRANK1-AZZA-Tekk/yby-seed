@@ -16,7 +16,7 @@ Avaliar [google/langextract](https://github.com/google/langextract) para extraç
 2. Ambiente isolado (venv scratch): `pip install langextract` — **não** no venv produto sem aceite.
 3. Fixture local redigida (sem PII): 1–2 exemplos `ExampleData` com `extraction_text` verbatim.
 4. Rodar contra Ollama (`nomic`/`llama` disponível); medir alinhamento e falhas.
-5. Se útil: proposta de integração em `src/yby_core/research/` com OFFGRID gate; senão, arquivar spike.
+5. Se útil: proposta de integração em `src/yby_scout/research/` com OFFGRID gate; senão, arquivar spike.
 
 ## Critérios de sucesso do spike
 

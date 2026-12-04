@@ -4,16 +4,15 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-04 (Camada 1 vault — pós-merge #218).
+**Atualizado:** 2026-12-04 (consolidação ecossistema P0–P2).
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | Docs vault C1: README template, FRONTMATTER, clipping, review anual, MEMORY + yby-core.mdc. |
-| **`main` remoto (base)** | pós-#218 (Vitest CI + WATCH_CONTRACTS transporte). |
-| **Validação local** | Docs-only; `make doctor` / lint / test **1408 passed**, 3 skipped. |
-| **Housekeeping issues** | Fechar manualmente #121/#120/#42; #25 permanece. |
-| **Pendência real** | (1) Merge C1 #219 + core/watch P0. (2) C2/C3 e R6–R12 só com aceite. |
-| **Próxima sugerida** | Após merge C1: C2 política Defuddle ou R6–R8 auditoria. |
+| **Tarefa desta linha** | Consolidação mínima: SoT MQTT, rename `yby_scout`, accent U0, ROUTERS + gate tokens. |
+| **Branch** | `cursor/ecosystem-consolidate-ffaa` |
+| **Validação local** | `ruff` OK; pytest suite completa (após fastapi pin env); `scripts/check_u0_tokens.py` CSS OK. |
+| **Pendência real** | Merge PRs por repo (core/seed/local/YBY); R6–R12 só com aceite por item. |
+| **Próxima sugerida** | Após merge: sync CI watch `YBY_HEX_*` quando clone no workspace. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
 ## Checklist de aceite do núcleo (consolidado)

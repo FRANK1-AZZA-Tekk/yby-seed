@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from src.yby_core.research.dossier_builder import (
+from src.yby_scout.research.dossier_builder import (
     EvidenceDossierBuilder,
     build_evidence_dossier,
     format_src_tag,
 )
-from src.yby_core.research.radar_harvester import RadarHarvester
-from src.yby_core.research.repository import (
+from src.yby_scout.research.radar_harvester import RadarHarvester
+from src.yby_scout.research.repository import (
     EMBEDDING_DIM,
     CouncilDebateRecord,
     EvolutionLogRecord,

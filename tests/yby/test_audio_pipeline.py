@@ -230,7 +230,7 @@ async def test_voice_pipeline_publishes_mqtt_states_and_keeps_audio_private() ->
     twatch_msgs = [m for m in mqtt.messages if m.topic == TOPIC_TWATCH_CMD]
     assert len(twatch_msgs) == 1
     twatch_payload = json.loads(twatch_msgs[0].payload)
-    assert twatch_payload["accent_color"] == "#00FF66"
+    assert twatch_payload["accent_color"] == "#FFFFFF"
 
 
 @pytest.mark.asyncio
@@ -289,9 +289,9 @@ def test_twatch_mqtt_contract_schemas() -> None:
         charging=False,
         wifi_rssi=-62,
     )
-    cmd = TWatchCommand(command="display_text", text="YBY pronto", accent_color="#00FF66")
+    cmd = TWatchCommand(command="display_text", text="YBY pronto")
     voice = TWatchVoiceEnvelope(device_id="twatch-01", transcript="ligar modo foco")
 
     assert telemetry.battery_pct == 82
-    assert cmd.accent_color == "#00FF66"
+    assert cmd.accent_color == "#FFFFFF"
     assert voice.sensitivity == "private"

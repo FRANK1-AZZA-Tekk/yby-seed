@@ -1,5 +1,9 @@
 # Opcional: Qdrant para RAG legado (src/rag) e serviços da malha de 4 nós (--profile mesh).
 # O núcleo v1 (yby ask) não exige Docker — D5.
+#
+# NÃO é o Compose canônico do ecossistema — use yby-core/docker-compose.yml.
+# Colisões se ambos subirem: Qdrant :6333 (core também); SurrealDB core :8000 vs
+# cockpit/orch seed em :8000; Mosquitto mesh :1883. Remapeie portas ou pare um dos stacks.
 services:
   qdrant:
     image: qdrant/qdrant:latest

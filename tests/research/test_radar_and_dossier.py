@@ -8,16 +8,16 @@ from typing import Any
 import httpx
 import pytest
 
-from src.yby_core.research.dossier_builder import (
+from src.yby_scout.research.dossier_builder import (
     EXCERPT_MAX_CHARS,
     EvidenceDossierBuilder,
     build_evidence_dossier,
     format_src_tag,
     truncate_excerpt,
 )
-from src.yby_core.research.extract import html_to_markdown
-from src.yby_core.research.radar_harvester import RadarHarvester, parse_feed_entries
-from src.yby_core.research.repository import EMBEDDING_DIM, SourceCreate, SourceRecord
+from src.yby_scout.research.extract import html_to_markdown
+from src.yby_scout.research.radar_harvester import RadarHarvester, parse_feed_entries
+from src.yby_scout.research.repository import EMBEDDING_DIM, SourceCreate, SourceRecord
 
 
 def _vec(seed: float = 0.01) -> list[float]:

@@ -10,8 +10,8 @@ from typing import Any, Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.yby_core.research.offgrid import is_offgrid_mode
-from src.yby_core.routing.hardware_profiler import (
+from src.yby_scout.research.offgrid import is_offgrid_mode
+from src.yby_scout.routing.hardware_profiler import (
     HardwareProfile,
     RoutingMemoryBudget,
     estimate_ram_mb,

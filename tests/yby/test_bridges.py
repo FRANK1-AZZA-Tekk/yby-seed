@@ -497,7 +497,7 @@ async def test_addon_http_response_redacts_and_publishes_event_and_twatch_alert(
 
     display = TWatchCommand.model_validate_json(bus.messages[1].payload)
     assert display.command == "display_text" and display.text == "Porta aberta"
-    assert display.accent_color == "#00FF66"
+    assert display.accent_color == "#FFFFFF"
     assert TWatchCommand.model_validate_json(bus.messages[2].payload).command == "haptic_pulse"
     assert addon.events[-1].alerts == ["door_open"]
 
@@ -627,7 +627,7 @@ async def test_adb_bridge_normalizes_logcat_battery_and_dispatches_twatch_alert(
         assert leaked not in everything
     alerts = [m for m in bus.messages if m.topic == TOPIC_TWATCH_CMD]
     assert len(alerts) == 2
-    assert TWatchCommand.model_validate_json(alerts[0].payload).accent_color == "#00FF66"
+    assert TWatchCommand.model_validate_json(alerts[0].payload).accent_color == "#FFFFFF"
 
 
 @pytest.mark.asyncio

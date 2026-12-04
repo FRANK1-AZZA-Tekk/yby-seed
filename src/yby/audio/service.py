@@ -128,7 +128,7 @@ class AsyncVoicePipeline:
         cmd = TWatchCommand(
             command="display_text",
             text=text[:160],
-            accent_color="#00FF66",
+            accent_color="#FFFFFF",
             state=state,
         )
         await self.mqtt_bus.publish(

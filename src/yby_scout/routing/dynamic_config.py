@@ -13,8 +13,8 @@ from typing import Any, Protocol
 import httpx
 import yaml
 
-from src.yby_core.research.model_scout import ModelRole, RouteWinner
-from src.yby_core.routing.hardware_profiler import (
+from src.yby_scout.research.model_scout import ModelRole, RouteWinner
+from src.yby_scout.routing.hardware_profiler import (
     MIN_DISK_FREE_GB_FOR_PULL,
     HardwareProfile,
     RoutingMemoryBudget,

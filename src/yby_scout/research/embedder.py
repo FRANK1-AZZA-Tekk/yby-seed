@@ -7,7 +7,7 @@ from typing import Any, Protocol
 
 import httpx
 
-from src.yby_core.research.repository import EMBEDDING_DIM
+from src.yby_scout.research.repository import EMBEDDING_DIM
 
 DEFAULT_EMBED_MODEL = "nomic-embed-text"
 DEFAULT_OLLAMA_BASE = "http://127.0.0.1:11434"

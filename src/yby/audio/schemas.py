@@ -45,6 +45,19 @@ class TWatchTelemetry(BaseModel):
     timestamp: float = Field(default_factory=time.time)
 
 
+# U0 produto (preferir em escrita nova) + legado Zero UI (leitura / inbound OK).
+TWatchAccentColor = Literal[
+    "#FFFFFF",
+    "#000000",
+    "#8A8F98",
+    "#3A3F46",
+    "#1A1D21",
+    "#F5F5F2",
+    "#0D0D0D",
+    "#00FF66",  # legado Silicon Green — não escrever em código novo
+]
+
+
 class TWatchCommand(BaseModel):
     """Contrato hub-side de comando curto para a UI minimalista do T-Watch."""
 
@@ -52,7 +65,7 @@ class TWatchCommand(BaseModel):
 
     command: Literal["display_text", "haptic_pulse", "set_state", "ping"]
     text: str = Field(default="", max_length=160)
-    accent_color: Literal["#00FF66", "#F5F5F2", "#0D0D0D"] = "#00FF66"
+    accent_color: TWatchAccentColor = "#FFFFFF"
     state: AudioSessionState | None = None
     timestamp: float = Field(default_factory=time.time)
 

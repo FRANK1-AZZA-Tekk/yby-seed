@@ -9,9 +9,9 @@ import pytest
 
 from src.evo.sanitize import REDACTED, sanitize_text
 from src.security.cloud_sanitizer import sanitize_for_cloud
-from src.yby_core.research.dossier_builder import build_evidence_dossier
-from src.yby_core.research.embedder import CpuOllamaEmbedder
-from src.yby_core.research.repository import SourceRecord
+from src.yby_scout.research.dossier_builder import build_evidence_dossier
+from src.yby_scout.research.embedder import CpuOllamaEmbedder
+from src.yby_scout.research.repository import SourceRecord
 
 
 def test_sanitize_redacts_tavily_mqtt_and_db_url_passwords() -> None:
