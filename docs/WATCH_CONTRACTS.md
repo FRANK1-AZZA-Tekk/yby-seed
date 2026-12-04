@@ -19,14 +19,14 @@ Este documento é a especificação canônica dos **contratos hub-side**. Não a
 
 ```text
 [T-Watch — yby-watch]                 [PC Hub — yby-seed]
-  UI / PMU / háptico / Wi-Fi MQTT ──▶  schemas + (futuro) TWatchBridge
-  atalho texto (2C), telemetria        CognitiveRouter + PrivacyGate
+  UI / PMU / háptico                  schemas + (futuro) TWatchBridge
+  transporte: ver §3.1                CognitiveRouter + PrivacyGate
   display_text / haptic_pulse   ◀────  TWatchCommand
 ```
 
 ---
 
-## 2. Tópicos MQTT (QoS 1)
+## 2. Tópicos MQTT (QoS 1) — contrato hub-side (alvo)
 
 | Tópico | Constante | Direção | Payload |
 |---|---|---|---|
@@ -39,12 +39,21 @@ Este documento é a especificação canônica dos **contratos hub-side**. Não a
 
 ## 3. Escolhas arquiteturais (1A–6A)
 
-- **1A:** Wi-Fi STA + MQTT; broker primário PC Hub (`1883`); failover Xiaomi 12 opcional; BLE off no device.
+- **1A (alvo de contrato):** Wi-Fi STA + MQTT; broker primário PC Hub (`1883`); failover Xiaomi 12 opcional.
 - **2C:** sem mic/amp no pulso no MVP; atalhos com `transcript`, `audio_b64=null`, `sensitivity="private"`.
-- **3A:** UI LVGL (3 telas) no `yby-watch`. **Produto (U0 / `DESIGN.md`):** monócromo `YBY_HEX_*` (sem Silicon Green). A tríade Zero UI `#0D0D0D` / `#F5F5F2` / `#00FF66` abaixo é **legado** de vault/contratos antigos — não usar verde neon como token de produto no cockpit nem no watch.
+- **3A:** UI LVGL no `yby-watch`. **Produto (U0 / `DESIGN.md`):** monócromo `YBY_HEX_*` (sem Silicon Green). A tríade Zero UI `#0D0D0D` / `#F5F5F2` / `#00FF66` é **legado** de vault/contratos antigos — não usar verde neon como token de produto no cockpit nem no watch.
 - **4A:** energia `AXP2101` (light/deep sleep) no `yby-watch`.
 - **5A:** háptico `DRV2605` no `yby-watch`; hub dispara via `command="haptic_pulse"`.
 - **6A:** backup/flash com HITL; path de firmware = repo `yby-watch`, não `yby-seed/firmware/`.
+
+### 3.1 Transporte — alvo vs firmware atual
+
+| Fase | Transporte | Onde |
+|---|---|---|
+| **Atual (MVP firmware)** | BLE-first (pareamento, sync, fila offline NVS); Wi‑Fi/LoRa/GPS off por política de safe-mode | `yby-watch` |
+| **Alvo (contrato 1A)** | Wi‑Fi STA + MQTT nos tópicos da §2; schemas Pydantic deste doc | hub `yby-seed` + fase MQTT no watch |
+
+Não implementar MQTT/Wi‑Fi no binário sem fatia dedicada + HITL. Até lá, o hub trata BLE como bridge operacional e MQTT como SoT de **payload/tópicos**. Accent de comando: preferir U0 (`#FFFFFF` / `#000000` / cinzas); ver §4.
 
 ---
 

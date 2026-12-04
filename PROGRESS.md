@@ -4,16 +4,16 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-04 (diagnóstico + correção mínima design/governança).
+**Atualizado:** 2026-12-04 (P0 auditoria — CI Vitest + contrato transporte).
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | Plano diagnóstico: merge #215 (DESIGN.md) + #216 (mapa Gemini); PR fronteira Zero green vs U0; merge #214; gate S1 no scout #213. |
-| **`main` remoto (base)** | pós-#216 (`c480f76…`); DESIGN.md + touch 48 + a11y no cockpit. |
-| **Validação local** | `make doctor` PASS; `make lint` OK; `make test` **1394 passed, 3 skipped**; Vitest cockpit **5 passed**. |
-| **Housekeeping issues** | Token do agente **sem write** em issues (403). Fechar manualmente: **#121** (close já #125/#126), **#120** (A01+A02 mergeados), **#42** (FinOps no main). **#25** permanece aberta (roadmap). |
-| **Pendência real** | (1) Merge #214 após gates. (2) #213 só após HITL/dry-run + OFFGRID. (3) Smokes Ollama/OpenRouter no PC Hub. |
-| **Próxima sugerida** | Concluir C4/C5 do plano; dono fecha #121/#120/#42. |
+| **Tarefa desta linha** | P0 aprovado: R2 Vitest no CI; R5 docs transporte BLE-now / MQTT-alvo + U0. |
+| **`main` remoto (base)** | `2cd6a09` (pós-#213–#217). |
+| **Validação local** | Vitest cockpit **5 passed**; pytest seed não re-rodado nesta fatia CI-only. |
+| **Housekeeping issues** | Token do agente **sem write** em issues (403). **Fechar manualmente:** #121, #120, #42. **#25** permanece. |
+| **Pendência real** | (1) Merge PRs P0 seed/core/watch. (2) Aceite explícito para R6–R12. (3) Smokes Ollama no PC Hub. |
+| **Próxima sugerida** | Após merge P0: R6–R8 com aceite por item. |
 
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
