@@ -28,10 +28,11 @@ Complementa `AGENTS.md`, `.cursor/rules/yby.mdc`, `.cursor/rules/yby-seed.mdc` e
 - **Futuro O2:** indexação semântica do cofre (`obsidian_rag` / `pgvector` com fallback offline).
 - **Futuro O3:** ponte PhoneBox (`/api/v1/cockpit/*`, MQTT `yby/cockpit/action`) — não afirmar como pronto até a fatia correspondente existir no código.
 
-## Identidade Visual (YBY ZERO)
+## Identidade Visual
 
-- Templates de spec, fichas de hardware e diagramas devem preservar a linguagem **Zero UI / dark mode**:
-  - Obsidian (fundo primário): `#0D0D0D`
-  - Off-White (texto primário): `#F5F5F2`
-  - Silicon Green (sinal ativo / destaque funcional): `#00FF66`
-  - Titanium Gray (metadados / superfícies secundárias): `#8E8E93`
+- **Produto (cockpit / watch UI):** monócromo U0 — SoT em `docs/ui/DESIGN.md` e `YBY_HEX_*` (watch). Sem glass, roxo, glow ou Silicon Green `#00FF66`.
+- **Legado vault / templates Obsidian (Zero UI):** permitido só em notas de cofre e contratos históricos — **não** é token de produto:
+  - Obsidian (fundo): `#0D0D0D`
+  - Off-White (texto): `#F5F5F2`
+  - Silicon Green (legado): `#00FF66`
+  - Titanium Gray (meta): `#8E8E93`

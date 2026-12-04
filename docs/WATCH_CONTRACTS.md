@@ -41,7 +41,7 @@ Este documento é a especificação canônica dos **contratos hub-side**. Não a
 
 - **1A:** Wi-Fi STA + MQTT; broker primário PC Hub (`1883`); failover Xiaomi 12 opcional; BLE off no device.
 - **2C:** sem mic/amp no pulso no MVP; atalhos com `transcript`, `audio_b64=null`, `sensitivity="private"`.
-- **3A:** UI LVGL (3 telas) no `yby-watch`; paleta `#0D0D0D` / `#F5F5F2` / `#00FF66`.
+- **3A:** UI LVGL (3 telas) no `yby-watch`. **Produto (U0 / `DESIGN.md`):** monócromo `YBY_HEX_*` (sem Silicon Green). A tríade Zero UI `#0D0D0D` / `#F5F5F2` / `#00FF66` abaixo é **legado** de vault/contratos antigos — não usar verde neon como token de produto no cockpit nem no watch.
 - **4A:** energia `AXP2101` (light/deep sleep) no `yby-watch`.
 - **5A:** háptico `DRV2605` no `yby-watch`; hub dispara via `command="haptic_pulse"`.
 - **6A:** backup/flash com HITL; path de firmware = repo `yby-watch`, não `yby-seed/firmware/`.
@@ -60,7 +60,7 @@ Este documento é a especificação canônica dos **contratos hub-side**. Não a
 
 ### `TWatchCommand`
 
-`command ∈ {display_text, haptic_pulse, set_state, ping}`; `text` ≤ 160; `accent_color ∈ {#00FF66, #F5F5F2, #0D0D0D}`.
+`command ∈ {display_text, haptic_pulse, set_state, ping}`; `text` ≤ 160; `accent_color` ainda aceita `{#00FF66, #F5F5F2, #0D0D0D}` no schema legado. **Preferir** monócromo U0 (`#FFFFFF` / `#000000` / cinzas) em comandos novos; `#00FF66` não é SoT de produto ([ui/DESIGN.md](ui/DESIGN.md)).
 
 ### `TWatchVoiceEnvelope`
 
