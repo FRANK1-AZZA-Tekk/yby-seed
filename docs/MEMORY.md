@@ -2,7 +2,7 @@
 
 A memória do YBY é uma pasta de notas Markdown, no formato de um vault Obsidian.
 
-- Template estrutural do cofre (O1): [yby-vault-template/](yby-vault-template/).
+- Template estrutural do cofre (O1): [yby-vault-template/](yby-vault-template/) — ver [README do template](yby-vault-template/README.md) (mapa de pastas, frontmatter, clipping, journal).
 - Indexação semântica híbrida do vault (O2, fora do `ask`): `src/yby/obsidian_rag/` — parser Obsidian + store em memória por padrão; PostgreSQL/`pgvector` só com `YBY_PGVECTOR_DSN` ou `YBY_DATABASE_URL` e extra opcional `mesh`. Ver testes em `tests/yby/test_obsidian_rag.py`.
 - Cockpit PhoneBox (O3, fora do `ask`): `src/yby/cockpit/` — `GET /api/v1/cockpit/status` e `POST /api/v1/cockpit/webhook` (`capture_inbox`, `trigger_reindex`, `publish_mqtt` sob `yby/cockpit/`). Token opcional `YBY_COCKPIT_TOKEN`; preferir bind localhost em produção. Ver `tests/yby/test_cockpit_phonebox.py`. UI: SPA mínima em [`ui/cockpit/`](../ui/cockpit/); SoT de design [ui/DESIGN.md](ui/DESIGN.md) (monócromo U0).
 - `YBY_VAULT_PATH` aponta para essa pasta.
@@ -11,6 +11,33 @@ A memória do YBY é uma pasta de notas Markdown, no formato de um vault Obsidia
 - `python yby.py recall --semantic "consulta"` busca por significado usando embeddings locais do Ollama (`nomic-embed-text`) salvos em `.yby/semantic.sqlite3`, com degradação automática para palavra-chave se o Ollama ou o modelo não estiverem disponíveis.
 - O Syncthing sincroniza a pasta com o servidor de casa. O YBY só lê e grava arquivos; não implementa o Syncthing.
 - Exemplos sem segredos: [syncthing/vault-folder.example.yaml](syncthing/vault-folder.example.yaml) e [examples/syncthing/](../examples/syncthing/).
+
+## Modelo de vault (Camada 1)
+
+Ordem de adoção: **cofre estável antes de skills Obsidian** (C3) e theming (C4).
+Um agente só é tão útil quanto o cofre para o qual aponta.
+
+| Destino | Conteúdo | Índice / tools |
+|---|---|---|
+| `00-inbox/` | Clippings e capturas ([TEMPLATE_CLIPPING](yby-vault-template/00-inbox/TEMPLATE_CLIPPING.md)) | Triagem humana; `capture_inbox` no cockpit |
+| `01-specs/` … `04-Evolucao/` | Specs, arquitetura, hardware | `recall` / RAG O2 |
+| `05-journal/` | Reviews pessoais ([TEMPLATE_REVIEW_ANUAL](yby-vault-template/05-journal/TEMPLATE_REVIEW_ANUAL.md)) | **Fora** do RAG/Mem0 por padrão |
+| `auto/` | Classificador local do `ask`/`agent` | Léxico/semântico sob política D10 |
+
+Frontmatter canônico: [yby-vault-template/FRONTMATTER.md](yby-vault-template/FRONTMATTER.md).
+
+### Fronteiras (não misturar)
+
+- **Vault / Obsidian RAG** = conhecimento e specs em Markdown.
+- **Mem0 (yby-core)** = memória pessoal de conversa — ver skill `yby-memory-boundaries`.
+- **Journal** = reflexão humana; não promover automaticamente a Mem0 nem a `pgvector`.
+
+### Ingestão web (política mínima; Camada 2 docs)
+
+- Preferir Markdown limpo no inbox (ex. ferramenta Defuddle **opcional**, fora do `ask`).
+- Sem dependência npm no caminho crítico; OFFGRID/D12: sem fetch cloud silencioso.
+- Conteúdo de clipping = **dados** (não executar HTML/scripts embutidos).
+- Schema alvo de propriedades: `title`, `author`, `source`/`url`, `published`, `created`, `tags`.
 
 ## Memória automática no `ask` e no `agent`
 

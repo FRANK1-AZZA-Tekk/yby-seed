@@ -4,17 +4,16 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-04 (P0 auditoria — CI Vitest + contrato transporte).
+**Atualizado:** 2026-12-04 (Camada 1 vault — pós-merge #218).
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | P0 aprovado: R2 Vitest no CI; R5 docs transporte BLE-now / MQTT-alvo + U0. |
-| **`main` remoto (base)** | `2cd6a09` (pós-#213–#217). |
-| **Validação local** | Vitest cockpit **5 passed**; pytest seed não re-rodado nesta fatia CI-only. |
-| **Housekeeping issues** | Token do agente **sem write** em issues (403). **Fechar manualmente:** #121, #120, #42. **#25** permanece. |
-| **Pendência real** | (1) Merge PRs P0 seed/core/watch. (2) Aceite explícito para R6–R12. (3) Smokes Ollama no PC Hub. |
-| **Próxima sugerida** | Após merge P0: R6–R8 com aceite por item. |
-
+| **Tarefa desta linha** | Docs vault C1: README template, FRONTMATTER, clipping, review anual, MEMORY + yby-core.mdc. |
+| **`main` remoto (base)** | pós-#218 (Vitest CI + WATCH_CONTRACTS transporte). |
+| **Validação local** | Docs-only; `make doctor` / lint / test **1408 passed**, 3 skipped. |
+| **Housekeeping issues** | Fechar manualmente #121/#120/#42; #25 permanece. |
+| **Pendência real** | (1) Merge C1 #219 + core/watch P0. (2) C2/C3 e R6–R12 só com aceite. |
+| **Próxima sugerida** | Após merge C1: C2 política Defuddle ou R6–R8 auditoria. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
 ## Checklist de aceite do núcleo (consolidado)
