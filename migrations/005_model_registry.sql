@@ -1,4 +1,7 @@
 -- Catálogo de benchmarks de modelos para scout de roteamento dinâmico.
+-- Schema RESERVADO: o ModelScout atual usa catálogo in-memory (seed);
+-- nenhum writer/reader de aplicação grava nesta tabela ainda.
+-- Aplicar só quando houver camada de repositório + HITL para popular benchmarks.
 
 CREATE SCHEMA IF NOT EXISTS yby_research;
 

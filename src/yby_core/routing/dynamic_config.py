@@ -229,6 +229,19 @@ def render_obsidian_status(
     return "\n".join(lines).rstrip() + "\n"
 
 
+def scout_apply_enabled(
+    *,
+    apply: bool | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> bool:
+    """Escrita YAML/Redis/Obsidian é opt-in (S1). Default off: `YBY_SCOUT_APPLY=0`."""
+
+    if apply is not None:
+        return bool(apply)
+    source = environ if environ is not None else os.environ
+    return _as_bool(source.get("YBY_SCOUT_APPLY"))
+
+
 async def apply_routing_winners(
     profile: HardwareProfile,
     budget: RoutingMemoryBudget,
@@ -240,17 +253,27 @@ async def apply_routing_winners(
     environ: Mapping[str, str] | None = None,
     offgrid: bool = False,
     allow_pull: bool | None = None,
+    apply: bool | None = None,
 ) -> dict[str, Any]:
-    """Escreve YAML/Redis/Obsidian; pull só com noite + online + disco ≥ 15GB."""
+    """Aplica vencedores do scout.
+
+    Por padrão é **dry-run** (sem gravar YAML/Redis/Obsidian e sem pull): exige
+    `apply=True` ou `YBY_SCOUT_APPLY=1` (confirmação S1 / HITL humano).
+    Pull ainda exige noite + online + disco ≥ 15GB (ou `allow_pull` explícito)
+    e nunca roda em OFFGRID.
+    """
 
     root = Path(repo_root) if repo_root is not None else _REPO_ROOT
     env = environ if environ is not None else os.environ
     night = await is_night_evolution_mode(redis_client=redis_client, environ=env)
+    do_apply = scout_apply_enabled(apply=apply, environ=env)
     can_pull = (
         allow_pull
         if allow_pull is not None
         else (night and not offgrid and profile.disk_free_gb >= MIN_DISK_FREE_GB_FOR_PULL)
     )
+    # Pull só com apply liberado e nunca em OFFGRID (mesmo se allow_pull=True por engano).
+    can_pull = bool(can_pull) and do_apply and not offgrid
 
     pulled: list[str] = []
     skipped_pull: list[str] = []
@@ -279,19 +302,11 @@ async def apply_routing_winners(
                 skipped_pull.append(winner.model_tag)
 
     payload = build_litellm_dynamic_yaml(winners, budget)
-    yaml_path = root / "config" / "litellm_dynamic.yaml"
-    yaml_path.parent.mkdir(parents=True, exist_ok=True)
-    yaml_path.write_text(
-        yaml.safe_dump(payload, sort_keys=False, allow_unicode=True),
-        encoding="utf-8",
-    )
-
     status_md = render_obsidian_status(profile, budget, winners)
+    yaml_path = root / "config" / "litellm_dynamic.yaml"
     vault_path = (
         root / "docs" / "yby-vault-template" / "04-Evolucao" / "hardware-routing-status.md"
     )
-    vault_path.parent.mkdir(parents=True, exist_ok=True)
-    vault_path.write_text(status_md, encoding="utf-8")
 
     active = {
         "profile": profile.model_dump(),
@@ -301,7 +316,29 @@ async def apply_routing_winners(
         "skipped_pull": skipped_pull,
         "night_evolution_mode": night,
         "offgrid": offgrid,
+        "applied": False,
+        "dry_run": True,
+        "payload_preview": payload,
     }
+
+    if not do_apply:
+        logger.info(
+            "scout dry-run: YBY_SCOUT_APPLY off — sem escrita YAML/Redis/Obsidian/pull"
+        )
+        return active
+
+    yaml_path.parent.mkdir(parents=True, exist_ok=True)
+    yaml_path.write_text(
+        yaml.safe_dump(payload, sort_keys=False, allow_unicode=True),
+        encoding="utf-8",
+    )
+    vault_path.parent.mkdir(parents=True, exist_ok=True)
+    vault_path.write_text(status_md, encoding="utf-8")
+
+    active["applied"] = True
+    active["dry_run"] = False
+    active.pop("payload_preview", None)
+
     if redis_client is not None:
         try:
             await redis_client.set(REDIS_ACTIVE_PROFILE_KEY, json.dumps(active, ensure_ascii=False))
@@ -318,4 +355,5 @@ __all__ = [
     "build_litellm_dynamic_yaml",
     "is_night_evolution_mode",
     "render_obsidian_status",
+    "scout_apply_enabled",
 ]

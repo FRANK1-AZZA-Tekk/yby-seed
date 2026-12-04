@@ -274,7 +274,7 @@ async def test_apply_routing_writes_yaml_redis_obsidian_without_daytime_pull(
 
     redis = FakeRedis()
     puller = FakeOllamaPull()
-    # dia + offline → sem pull
+    # apply opt-in + dia + offline → grava, sem pull
     result = await apply_routing_winners(
         profile,
         budget,
@@ -282,9 +282,10 @@ async def test_apply_routing_writes_yaml_redis_obsidian_without_daytime_pull(
         redis_client=redis,
         ollama_client=puller,
         repo_root=tmp_path,
-        environ={"NIGHT_EVOLUTION_MODE": "false"},
+        environ={"NIGHT_EVOLUTION_MODE": "false", "YBY_SCOUT_APPLY": "1"},
         offgrid=True,
         allow_pull=False,
+        apply=True,
     )
     assert puller.pull_calls == []
     yaml_path = tmp_path / "config" / "litellm_dynamic.yaml"
@@ -298,6 +299,7 @@ async def test_apply_routing_writes_yaml_redis_obsidian_without_daytime_pull(
     assert "yby-fast" in text
     assert REDIS_ACTIVE_PROFILE_KEY in redis.store or redis.store
     assert result["offgrid"] is True
+    assert result["applied"] is True
 
 
 def test_build_litellm_dynamic_yaml_aliases() -> None:
@@ -379,3 +381,188 @@ def test_build_litellm_dynamic_yaml_aliases() -> None:
     }
     payload = build_litellm_dynamic_yaml(winners, budget)  # type: ignore[arg-type]
     assert payload["yby_memory_budget"]["tier"] == 1
+
+
+@pytest.mark.asyncio
+async def test_apply_default_is_dry_run_without_writes(tmp_path: Path) -> None:
+    profile = HardwareProfile(
+        gpu_name="NVIDIA GeForce GTX 1650",
+        vram_total_mb=4096,
+        vram_free_mb=3000,
+        ram_total_mb=16384,
+        ram_available_mb=12000,
+        cpu_cores=12,
+        has_avx2=True,
+        disk_free_gb=20.0,
+    )
+    budget = compute_memory_budget(profile)
+    from src.yby_core.research.model_scout import RouteWinner
+
+    winners = {
+        "fast_voice": RouteWinner(
+            role="fast_voice",
+            route_alias="yby-fast",
+            model_tag="qwen2.5-coder:3b",
+            provider="ollama",
+            params_b=3.0,
+            estimated_vram_mb=2000,
+            estimated_ram_mb=3000,
+            benchmark_score=0.8,
+            is_installed=False,
+        ),
+        "general_core": RouteWinner(
+            role="general_core",
+            route_alias="yby-core",
+            model_tag="qwen2.5-coder:3b",
+            provider="ollama",
+            params_b=3.0,
+            estimated_vram_mb=2000,
+            estimated_ram_mb=3000,
+            benchmark_score=0.8,
+            is_installed=True,
+        ),
+        "coder": RouteWinner(
+            role="coder",
+            route_alias="yby-coder",
+            model_tag="qwen2.5-coder:7b",
+            provider="ollama",
+            params_b=7.0,
+            estimated_vram_mb=4000,
+            estimated_ram_mb=5000,
+            benchmark_score=0.8,
+            is_installed=True,
+        ),
+        "logic_judge": RouteWinner(
+            role="logic_judge",
+            route_alias="yby-judge-local",
+            model_tag="qwen2.5-coder:7b",
+            provider="ollama",
+            params_b=7.0,
+            estimated_vram_mb=4000,
+            estimated_ram_mb=5000,
+            benchmark_score=0.8,
+            is_installed=True,
+        ),
+        "moe_hybrid": RouteWinner(
+            role="moe_hybrid",
+            route_alias="yby-judge-local",
+            model_tag="qwen2.5-coder:7b",
+            provider="ollama",
+            params_b=7.0,
+            estimated_vram_mb=4000,
+            estimated_ram_mb=5000,
+            benchmark_score=0.8,
+            is_installed=True,
+        ),
+        "embedding": RouteWinner(
+            role="embedding",
+            route_alias="yby-embed",
+            model_tag="nomic-embed-text",
+            provider="ollama",
+            params_b=0.1,
+            estimated_vram_mb=0,
+            estimated_ram_mb=500,
+            benchmark_score=0.9,
+            is_installed=True,
+        ),
+    }
+    redis = FakeRedis()
+    puller = FakeOllamaPull()
+    result = await apply_routing_winners(
+        profile,
+        budget,
+        winners,  # type: ignore[arg-type]
+        redis_client=redis,
+        ollama_client=puller,
+        repo_root=tmp_path,
+        environ={"NIGHT_EVOLUTION_MODE": "true", "YBY_SCOUT_APPLY": "0"},
+        offgrid=False,
+        allow_pull=True,
+    )
+    assert result["dry_run"] is True
+    assert result["applied"] is False
+    assert puller.pull_calls == []
+    assert not (tmp_path / "config" / "litellm_dynamic.yaml").exists()
+    assert not redis.store
+    assert "payload_preview" in result
+
+
+@pytest.mark.asyncio
+async def test_offgrid_blocks_pull_even_with_allow_pull(tmp_path: Path) -> None:
+    profile = HardwareProfile(
+        gpu_name="NVIDIA GeForce GTX 1650",
+        vram_total_mb=4096,
+        vram_free_mb=3000,
+        ram_total_mb=16384,
+        ram_available_mb=12000,
+        cpu_cores=12,
+        has_avx2=True,
+        disk_free_gb=40.0,
+    )
+    budget = compute_memory_budget(profile)
+    from src.yby_core.research.model_scout import RouteWinner
+
+    winners = {
+        role: RouteWinner(
+            role=role,  # type: ignore[arg-type]
+            route_alias="yby-fast",
+            model_tag="missing-model:3b",
+            provider="ollama",
+            params_b=3.0,
+            estimated_vram_mb=2000,
+            estimated_ram_mb=3000,
+            benchmark_score=0.5,
+            is_installed=False,
+        )
+        for role in (
+            "fast_voice",
+            "general_core",
+            "coder",
+            "logic_judge",
+            "moe_hybrid",
+            "embedding",
+        )
+    }
+    puller = FakeOllamaPull()
+    result = await apply_routing_winners(
+        profile,
+        budget,
+        winners,  # type: ignore[arg-type]
+        ollama_client=puller,
+        repo_root=tmp_path,
+        environ={"NIGHT_EVOLUTION_MODE": "true", "YBY_SCOUT_APPLY": "1"},
+        offgrid=True,
+        allow_pull=True,
+        apply=True,
+    )
+    assert puller.pull_calls == []
+    assert result["applied"] is True
+    assert "missing-model:3b" in result["skipped_pull"]
+
+
+@pytest.mark.asyncio
+async def test_openrouter_never_marked_installed() -> None:
+    profile = HardwareProfile(
+        gpu_name="NVIDIA GeForce GTX 1650",
+        vram_total_mb=4096,
+        vram_free_mb=3000,
+        ram_total_mb=16384,
+        ram_available_mb=12000,
+        cpu_cores=12,
+        has_avx2=True,
+        disk_free_gb=20.0,
+    )
+    budget = compute_memory_budget(profile)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/api/tags"):
+            return httpx.Response(200, json={"models": []}, request=request)
+        return httpx.Response(404, request=request)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    scout = ModelScout(http_client=client, environ={})
+    records = scout._build_records(set(), budget)
+    await client.aclose()
+    openrouter_rows = [r for r in records if r.provider == "openrouter"]
+    assert openrouter_rows
+    assert all(r.is_installed is False for r in openrouter_rows)

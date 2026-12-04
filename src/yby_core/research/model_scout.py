@@ -284,9 +284,12 @@ class ModelScout:
                 raw.get("estimated_ram_mb")
                 or estimate_ram_mb(params, hybrid=role in {"logic_judge", "moe_hybrid"})
             )
-            is_installed = tag in installed or tag.split(":")[0] in installed
-            if str(raw.get("provider")) == "openrouter":
-                is_installed = True  # cloud não precisa de pull local
+            # OpenRouter nunca conta como "instalado" local (OFFGRID / D12).
+            provider = str(raw.get("provider") or "ollama")
+            if provider == "openrouter":
+                is_installed = False
+            else:
+                is_installed = tag in installed or tag.split(":")[0] in installed
             rows.append(
                 ModelBenchmarkRecord(
                     model_tag=tag,
