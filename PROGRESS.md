@@ -4,17 +4,16 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-04 (Camada 1 vault — Steph Ango → YBY docs-only).
+**Atualizado:** 2026-12-04 (Camada 1 vault — pós-merge #218).
 
 | Campo | Estado |
 |-------|--------|
 | **Tarefa desta linha** | Docs vault C1: README template, FRONTMATTER, clipping, review anual, MEMORY + yby-core.mdc. |
-| **`main` remoto (base)** | `2cd6a09`; P0 PRs #218/#12/#9 CI verdes (merge sob aprovação). |
-| **Validação local** | Docs-only nesta fatia (`make doctor` / lint / test). |
+| **`main` remoto (base)** | pós-#218 (Vitest CI + WATCH_CONTRACTS transporte). |
+| **Validação local** | Docs-only; `make doctor` / lint / test **1408 passed**, 3 skipped. |
 | **Housekeeping issues** | Fechar manualmente #121/#120/#42; #25 permanece. |
-| **Pendência real** | (1) Merge P0 + PR C1 sob OK humano. (2) C2/C3 só com aceite. |
-| **Próxima sugerida** | Após merge: C2 política Defuddle ou R6–R12 auditoria. |
-
+| **Pendência real** | (1) Merge C1 #219 + core/watch P0. (2) C2/C3 e R6–R12 só com aceite. |
+| **Próxima sugerida** | Após merge C1: C2 política Defuddle ou R6–R8 auditoria. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
 ## Checklist de aceite do núcleo (consolidado)
