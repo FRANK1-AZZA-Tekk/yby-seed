@@ -18,6 +18,7 @@
 | [../ROADMAP.md](../ROADMAP.md) | Fases (atualizar com o checklist em REPOS) |
 | [TOOL_IDEMPOTENCY.md](TOOL_IDEMPOTENCY.md) | Contrato de idempotência para tools |
 | [LAYER_ADMISSION.md](LAYER_ADMISSION.md) | Política de admissão de camadas |
+| [SEED-LAYER-AUDIT.md](SEED-LAYER-AUDIT.md) | Auditoria em camadas (gaps + backlog R0–R5); sem refatoração |
 | [archive/FORA-DO-V1.md](archive/FORA-DO-V1.md) | Mobile/firmware removidos da árvore |
 | [future/PLANO_ECOSISTEMA_WEARABLE.md](future/PLANO_ECOSISTEMA_WEARABLE.md) | Wearable (fora do v1) |
 | [YBY_GLASS_SPEC.md](YBY_GLASS_SPEC.md) | YBY Glass v0.1 — spec simulada offline |

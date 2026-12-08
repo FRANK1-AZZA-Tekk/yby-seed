@@ -4,15 +4,15 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-04 (onda 2 — #121 close() CLI).
+**Atualizado:** 2026-04-08 (auditoria em camadas — docs only).
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | #121: `close()` previsível em `yby ask` / `listen` / `agent --local` sem mascarar `SystemExit`/`KeyboardInterrupt`. |
-| **Branch** | `cursor/ask-agent-close-121-ffaa` |
-| **Validação local** | `ruff check .`; pytest focado + suíte completa (ver PR). |
-| **Pendência real** | Merge só com aprovação explícita; issue #121 permanece aberta até merge. |
-| **Próxima sugerida** | Após merge #121: backlog docs/stubs ou R6–R12 com aceite por item. |
+| **Tarefa desta linha** | Auditoria SEED camada a camada: relatório [docs/SEED-LAYER-AUDIT.md](docs/SEED-LAYER-AUDIT.md). Sem refatoração de runtime. |
+| **Branch** | `cursor/seed-layer-audit-0545` |
+| **Validação local** | `make doctor` PASS; `make lint` PASS; `make test` → **1411 passed**, 3 skipped @ `a42d03c` (+ commits do relatório). |
+| **Pendência real** | Aceite do dono para **R0** (verdade documental: D8/auto-note, inventário CLI, `gate`, `ast_guard`, “hub Watch”, contagem de testes). Smokes Ollama/OpenRouter no PC Hub seguem abaixo. |
+| **Próxima sugerida** | R0 → R1 (Fase P repo vs Hub) → R2 (smokes Hub) — fichas em SEED-LAYER-AUDIT §4. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
 ## Checklist de aceite do núcleo (consolidado)
@@ -23,7 +23,7 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 | Item | Evidência |
 |------|-----------|
-| Gates | `make check`: doctor + ruff + pytest (última referência VM: **728 passed**, 1 skipped após #155; ver [ROBUSTNESS-SCAN](docs/ROBUSTNESS-SCAN.md#skips-conhecidos-pytest--rs)) |
+| Gates | `make check`: doctor + ruff + pytest (referência VM 2026-04-08: **1411 passed**, 3 skipped @ `a42d03c`; ver [SEED-LAYER-AUDIT](docs/SEED-LAYER-AUDIT.md) e [ROBUSTNESS-SCAN](docs/ROBUSTNESS-SCAN.md#skips-conhecidos-pytest--rs) — inventário de skips do scan ainda desatualizado até R0) |
 | CLI offline | `note`/`recall`/`gate`/`run`; `ask` sem Ollama → exit 1 + aviso D12 (não é aceite Ollama) |
 | Motor / HTTP lifecycle | `yby ask` → `HybridEngine.close()` (#125); `yby agent --local` → `OllamaProvider.close()` (#126) |
 | Nuvem (código) | `max_tokens` no POST + env `YBY_CLOUD_MAX_OUTPUT_TOKENS` (padrão 512, #127); cache cloud inclui o limite na chave |
