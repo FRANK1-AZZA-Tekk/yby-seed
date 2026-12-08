@@ -48,11 +48,13 @@ Em 2026-11-11 o inventário ficou assim: o v1 programa-se neste repositório. YB
 
 **Clarificação (organização):** “consolidar” = inventário, docs e fronteiras claras — **não** copiar árvores de YBY / yby-core / FRANK para dentro do seed. PRs que absorvem esses produtos no `yby-seed` vão contra este escopo.
 
-## D8 — Memória (2026-11-11)
+## D8 — Memória (2026-11-11; revisão alinhada ao código pós-#221)
 
-A memória da pessoa é um vault Obsidian em Markdown, com índice vetorial por cima. O vault sincroniza com o servidor de casa via Syncthing.
+A memória da pessoa é um vault Obsidian em Markdown. O vault sincroniza com o servidor de casa via Syncthing (o Syncthing não é implementado neste repo: só sincroniza a pasta).
 
-`src/memory` lê e grava essa pasta (`YBY_VAULT_PATH`, comandos `note` e `recall`). O `ask` ainda não grava nota sozinho. O Syncthing não é implementado aqui: ele só sincroniza a pasta.
+`src/memory` lê e grava essa pasta (`YBY_VAULT_PATH`, comandos `note` e `recall`). Índice atual: **palavra-chave por padrão** (`.yby/index.json`); modo **`--semantic`** via embeddings locais do Ollama persistidos em `.yby/semantic.sqlite3`, com degradação para palavra-chave se o Ollama/modelo não estiver disponível. Isso **não** é um índice vetorial externo (Qdrant/pgvector) como implementação atual do v1.
+
+Com `YBY_VAULT_PATH` definida, `ask` / `listen` / `agent` podem gravar notas curtas automaticamente via `maybe_save_auto_note` (chamada por `_run_auto_memory` em `src/main.py`), controlável por `--no-memory` e `YBY_AUTO_MEMORY`. O `ask` **ainda não** injeta nem recupera contexto do vault no prompt do motor (`HybridEngine`): gravação automática ≠ leitura/RAG no `ask`.
 
 ## D9 — Plataforma (2026-11-11)
 
