@@ -4,26 +4,27 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-04 (onda 2 — #121 close() CLI).
+**Atualizado:** 2026-12-08 (onda R0 — verdade documental). **HEAD de referência:** `main` @ `a42d03c`.
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | #121: `close()` previsível em `yby ask` / `listen` / `agent --local` sem mascarar `SystemExit`/`KeyboardInterrupt`. |
-| **Branch** | `cursor/ask-agent-close-121-ffaa` |
-| **Validação local** | `ruff check .`; pytest focado + suíte completa (ver PR). |
-| **Pendência real** | Merge só com aprovação explícita; issue #121 permanece aberta até merge. |
-| **Próxima sugerida** | Após merge #121: backlog docs/stubs ou R6–R12 com aceite por item. |
+| **Tarefa desta linha** | R0: alinhar docs à realidade do código (D8 auto-note, vault sem injeção no `ask`, Watch W0, skips, Fase P = VALIDADO_REPO). |
+| **Branch** | `cursor/r0-verdade-documental-6366` |
+| **Validação local** | Grep de frases proibidas + diff exclusivo de documentação (sem mudança de runtime). |
+| **Entrega anterior** | #121 entrou em `main` via [#221](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/221) (`a42d03c`). |
+| **Pendência real** | Docs R0 em PR; Fase P no Hub físico ainda pendente (ver [PHASE-P-CHECKLIST](docs/PHASE-P-CHECKLIST.md)). |
+| **Próxima sugerida** | Após merge R0: backlog docs/stubs ou R6–R12 com aceite por item; smokes Ollama/OpenRouter no PC Hub. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
 ## Checklist de aceite do núcleo (consolidado)
 
-**Base documentada:** `main` @ `69e841e` (PR #155). Itens verificados introduzidos em #123–#127; camadas posteriores no [índice do histórico](docs/HISTORY.md#índice-de-camadas-sem-seção-própria).
+**Base documentada:** `main` @ `a42d03c` (PR #221; #121 close() CLI). Itens verificados introduzidos em #123–#127; camadas posteriores no [índice do histórico](docs/HISTORY.md#índice-de-camadas-sem-seção-própria).
 
 ### Verificado (sem provedor real)
 
 | Item | Evidência |
 |------|-----------|
-| Gates | `make check`: doctor + ruff + pytest (última referência VM: **728 passed**, 1 skipped após #155; ver [ROBUSTNESS-SCAN](docs/ROBUSTNESS-SCAN.md#skips-conhecidos-pytest--rs)) |
+| Gates | `make check`: doctor + ruff + pytest — **não congelar** contagem de passed/skipped; medir no SHA atual (`make test` / `pytest -rs`) antes de afirmar estado; inventário de skips em [ROBUSTNESS-SCAN](docs/ROBUSTNESS-SCAN.md#skips-conhecidos-pytest--rs) |
 | CLI offline | `note`/`recall`/`gate`/`run`; `ask` sem Ollama → exit 1 + aviso D12 (não é aceite Ollama) |
 | Motor / HTTP lifecycle | `yby ask` → `HybridEngine.close()` (#125); `yby agent --local` → `OllamaProvider.close()` (#126) |
 | Nuvem (código) | `max_tokens` no POST + env `YBY_CLOUD_MAX_OUTPUT_TOKENS` (padrão 512, #127); cache cloud inclui o limite na chave |

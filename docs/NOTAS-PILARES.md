@@ -8,8 +8,8 @@ Snapshot de análise em **2026-11-11** (owner Alisson), com **frescor de status 
 |---|---|
 | Núcleo CLI (`ask` / `run` / `gate` / `note` / `recall` / `listen`) | **pronto no código** |
 | Docs de mapa/dev lean | **parcial** — PR [#37](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/37) |
-| Deploy hub sempre ligado (D9) | **não iniciado** (próximo foco) |
-| Integração entre camadas (`ask`↔memória, `ask`↔ações) | **não iniciado** (proposital) |
+| Deploy hub sempre ligado (D9) | **parcial no repo** (systemd/scripts/testes); Hub físico pendente — ver [PHASE-P-CHECKLIST](PHASE-P-CHECKLIST.md) |
+| Integração entre camadas (`ask`↔memória, `ask`↔ações) | **parcial** — auto-note grava vault; `ask` ainda não lê/injeta vault no prompt; `ask`↔ações permanece proposital |
 
 Ordem sugerida a partir daqui: **(1)** mergear [#37](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/37) → **(2)** Plataforma D9 no hub → **(3)** smoke real Ollama+vault+voz no servidor → **(4)** só então skills/integrações leves.
 
@@ -55,20 +55,20 @@ Ordem sugerida a partir daqui: **(1)** mergear [#37](https://github.com/FRANK1-A
 
 ---
 
-## 2. Engine — híbrido Ollama / Grok
+## 2. Engine — híbrido Ollama / OpenRouter
 
 **Estado:** feito (#30).
 
-**Evidência:** `src/engine/` (`hybrid.py`, `routing.py`, `providers.py`, `config.py`); CLI `yby ask`; testes `tests/test_engine.py`, `tests/test_ask_cli.py`; D3/D4.
+**Evidência:** `src/engine/` (`hybrid.py`, `routing.py`, `providers.py`, `config.py`); CLI `yby ask`; testes `tests/test_engine.py`, `tests/test_ask_cli.py`; D3/D4/D12.
 
-**Funciona:** local-first `qwen2.5-coder:3b`; nuvem por `--heavy` / frases / tamanho / complexidade; degradação explícita se Ollama cair sem chave; system prompt sem tools/shell.
+**Funciona:** local-first `qwen2.5-coder:3b`; nuvem por `--heavy` / frases / tamanho / complexidade; destino nuvem padrão = **OpenRouter** (`YBY_CLOUD_*` / `OPENROUTER_API_KEY`); se OpenRouter falhar, degrada para local/aviso — **sem** failover automático para Grok; system prompt sem tools/shell.
 
-**Lacunas:** `ask` não lê vault nem dispara `actions`; LiteLLM na raiz é legado/opcional (motor fala direto com providers); smoke no hub real ainda depende de Ollama+chave no `.env`.
+**Lacunas:** `ask` não lê/injeta vault no prompt nem dispara `actions`; LiteLLM na raiz é legado/opcional (motor fala direto com providers); smoke no hub real ainda depende de Ollama (+ chave OpenRouter só se usar nuvem).
 
 **Próximos passos:**
 
 1. No hub: `ollama pull qwen2.5-coder:3b` + `yby ask` smoke.
-2. Preencher `YBY_CLOUD_API_KEY` / `XAI_API_KEY` só se quiser fallback Grok.
+2. Preencher `YBY_CLOUD_API_KEY` / `OPENROUTER_API_KEY` só se for usar o caminho nuvem (OpenRouter). Chaves Grok/xAI ficam para evolução futura (#42), sem failover automático.
 3. Ajustar limiares `YBY_HEAVY_*` com uso real (não antecipar).
 4. Não ligar agents/RAG ao `ask` ainda.
 
@@ -122,17 +122,17 @@ Ordem sugerida a partir daqui: **(1)** mergear [#37](https://github.com/FRANK1-A
 
 **Estado:** parcial.
 
-**Evidência:** `src/memory/vault.py`; CLI `note` / `recall`; D8; `docs/MEMORY.md`. Índice local hash-bag (64-d) em `.yby/index.json` — **não** embeddings de modelo. Syncthing **fora** do repo (só sincroniza a pasta).
+**Evidência:** `src/memory/vault.py`, `src/memory/auto_note.py`; CLI `note` / `recall`; D8; `docs/MEMORY.md`. Índice **keyword** em `.yby/index.json`; modo `recall --semantic` via Ollama → `.yby/semantic.sqlite3`. Syncthing **fora** do repo (só sincroniza a pasta).
 
-**Funciona:** CRUD Markdown sob `YBY_VAULT_PATH`; recall por similaridade lexical simples; path traversal bloqueado.
+**Funciona:** CRUD Markdown sob `YBY_VAULT_PATH`; recall keyword (padrão) e `--semantic` local; auto-gravação após `ask`/`listen`/`agent` via `maybe_save_auto_note` (`_run_auto_memory`); path traversal bloqueado.
 
-**Lacunas:** `ask` não grava/lê vault; Syncthing não configurado no código; índice frágil para recall semântico; vault vazio sem `YBY_VAULT_PATH`.
+**Lacunas:** `ask` ainda **não** lê/injeta vault no prompt do motor; Syncthing não configurado no código; vault vazio sem `YBY_VAULT_PATH`.
 
 **Próximos passos:**
 
 1. Definir pasta do vault no hub + Syncthing pasta↔pasta.
-2. Smoke `note` / `recall` com `YBY_VAULT_PATH`.
-3. Só depois: opcional “`ask` sugere nota” (ainda sem auto-write).
+2. Smoke `note` / `recall` (e `recall --semantic`) com `YBY_VAULT_PATH`.
+3. Só depois (se houver aceite): injetar contexto do vault no prompt do `ask` — lacuna restante; auto-write já existe.
 4. Não introduzir Qdrant/Postgres no v1.
 
 **Deps:** Plataforma (pasta + Syncthing); Engine só se/quando integrar recall no prompt.
@@ -162,19 +162,19 @@ Ordem sugerida a partir daqui: **(1)** mergear [#37](https://github.com/FRANK1-A
 
 ## 7. Platform — servidor doméstico always-on
 
-**Estado:** não iniciado (decisão feita; deploy não).
+**Estado:** parcial no repositório (**VALIDADO_REPO**); Hub físico ainda não aceito como Fase P.
 
-**Evidência:** D9; hardware em `HARDWARE_SPEC.md` (Ryzen 5 / 16 GB / GTX 1650); `docs/archive/historical/PC_DEPLOYMENT.md` é guia histórico/Docker-heavy — **não** é o caminho lean do núcleo (D5).
+**Evidência:** D9; `src/platform`, `scripts/yby-hub.service`, `scripts/install-hub-service.sh`, `docs/PHASE-P-CHECKLIST.md`; hardware em `HARDWARE_SPEC.md` (Ryzen 5 / 16 GB / GTX 1650); `docs/archive/historical/PC_DEPLOYMENT.md` é guia histórico/Docker-heavy — **não** é o caminho lean do núcleo (D5).
 
-**Funciona:** nada de serviço/systemd/boot no repo ainda; núcleo roda como CLI.
+**Funciona:** artefatos systemd/hub/backup/loopback no repo + testes VM; núcleo CLI continua sem Docker (D5).
 
-**Lacunas:** sem unit systemd / script de boot; sem checklist enxuto “Ollama + vault + Syncthing + yby”; docs de deploy misturam Docker/NVIDIA toolkit.
+**Lacunas:** execução e aceite no PC Hub físico (reboot, Syncthing real, timer de backup, `ss` em produção) — checkboxes das Fases 1–6 ainda abertos; “P aceito” exige checklist do Hub.
 
 **Próximos passos:**
 
 1. Checklist mínimo no hub: Ubuntu + Ollama + venv + `.env` + vault path.
 2. Syncthing da pasta do vault.
-3. (Opcional) unit systemd só se quiser daemon — não obrigatório para CLI.
+3. Instalar/ativar unit systemd no Hub (`install-hub-service.sh`) e validar reboot.
 4. Evitar Compose/Qdrant/Postgres nesta fase.
 
 **Deps:** Purpose; desbloqueia smoke real de Engine/Memory/Voice.
