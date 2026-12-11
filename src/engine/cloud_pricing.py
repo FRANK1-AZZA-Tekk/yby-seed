@@ -1,7 +1,7 @@
 """Estimativa local de custo USD (advisory; não é fatura do provedor).
 
 Política do dono: teto OpenRouter **US$ 10/mês** (`YBY_CLOUD_MONTHLY_COST_USD_LIMIT`).
-Preços de referência alinhados a `docs/PLANEJAMENTO-CUSTOS-IA.md`.
+Preços de referência alinhados a `docs/archive/historical/PLANEJAMENTO-CUSTOS-IA.md`.
 
 Bases de custo (`cost_basis`):
 - `known` — modelo na tabela / substring conhecida
