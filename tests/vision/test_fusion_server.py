@@ -141,3 +141,71 @@ def test_fusion_main_refuses_non_loopback_without_token(monkeypatch: pytest.Monk
     monkeypatch.delenv("GATEWAY_TOKEN", raising=False)
     with pytest.raises(RuntimeError, match="FUSION_API_TOKEN"):
         fusion_server.main()
+
+
+def test_fusion_server_rejects_oversized_image_with_413() -> None:
+    """A2: payload acima de MAX_IMAGE_BYTES → HTTP 413."""
+    oversized = b"x" * (fusion_server.MAX_IMAGE_BYTES + 1)
+    b64 = base64.b64encode(oversized).decode("ascii")
+    fake_client = MagicMock()
+    app = fusion_server.create_app(client=fake_client, api_token="tok")
+    with TestClient(app) as client:
+        resp = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer tok"},
+            json={
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "image_url",
+                                "image_url": {"url": f"data:image/png;base64,{b64}"},
+                            }
+                        ],
+                    }
+                ]
+            },
+        )
+    assert resp.status_code == 413
+    assert "limite" in resp.json()["detail"].lower()
+    fake_client.analyze.assert_not_called()
+
+
+def test_fusion_server_invalid_image_returns_400() -> None:
+    """A4: analyze com imagem inválida → HTTP 400."""
+    fake_client = MagicMock()
+    fake_client.analyze.side_effect = ValueError("Imagem inválida: cannot identify image file")
+    app = fusion_server.create_app(client=fake_client, api_token="tok")
+    with TestClient(app) as client:
+        resp = client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": "Bearer tok"},
+            json=_valid_chat_payload(),
+        )
+    assert resp.status_code == 400
+    assert "Imagem inválida" in resp.json()["detail"]
+
+
+def test_fusion_write_temp_image_removes_path_on_write_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A5: falha em write_bytes remove o temporário antes de relançar."""
+    created: list[Path] = []
+    real_mkstemp = fusion_server.tempfile.mkstemp
+
+    def tracking_mkstemp(suffix=".png"):
+        fd, name = real_mkstemp(suffix=suffix, dir=tmp_path)
+        created.append(Path(name))
+        return fd, name
+
+    monkeypatch.setattr(fusion_server.tempfile, "mkstemp", tracking_mkstemp)
+
+    def boom(_self: Path, _data: bytes) -> int:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "write_bytes", boom)
+    with pytest.raises(OSError, match="disk full"):
+        fusion_server._write_temp_image(b"abc", suffix=".png")
+    assert created
+    assert all(not p.exists() for p in created)

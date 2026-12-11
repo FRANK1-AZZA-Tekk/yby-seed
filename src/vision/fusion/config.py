@@ -26,7 +26,10 @@ def _int(source: Mapping[str, str], name: str, default: int) -> int:
     raw = source.get(name)
     if raw is None or str(raw).strip() == "":
         return default
-    return int(str(raw).strip())
+    try:
+        return int(str(raw).strip())
+    except ValueError as exc:
+        raise ValueError(f"{name} deve ser um inteiro válido.") from exc
 
 
 @dataclass(frozen=True)

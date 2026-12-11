@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -31,8 +32,11 @@ class FusionClient:
         self._processor = processor
         self._model = model
         self._loaded = processor is not None and model is not None
+        self._lock = threading.Lock()
         if eager_load and not self._loaded:
-            self._load_model()
+            with self._lock:
+                if not self._loaded:
+                    self._load_model()
 
     @property
     def config(self) -> FusionConfig:
@@ -86,33 +90,42 @@ class FusionClient:
             image_path: Caminho local para a imagem.
             prompt: Instrução ou pergunta sobre a imagem (use pt-BR quando possível).
         """
-        self._ensure_loaded()
-        path = Path(image_path)
-        if not path.is_file():
-            raise FileNotFoundError(f"Imagem não encontrada: {path}")
+        with self._lock:
+            self._ensure_loaded()
+            path = Path(image_path)
+            if not path.is_file():
+                raise FileNotFoundError(f"Imagem não encontrada: {path}")
 
-        from PIL import Image
+            from PIL import Image
+            from PIL import UnidentifiedImageError
 
-        image = Image.open(path).convert("RGB")
-        language_hint = (
-            f"\nResponda em {self._config.language}."
-            if self._config.language
-            else ""
-        )
-        full_prompt = f"{prompt.strip()}{language_hint}"
+            try:
+                with Image.open(path) as opened:
+                    image = opened.convert("RGB")
+            except UnidentifiedImageError as exc:
+                raise ValueError(f"Imagem inválida: {exc}") from exc
+            except OSError as exc:
+                raise ValueError(f"Imagem inválida: {exc}") from exc
 
-        inputs = self._processor(
-            text=full_prompt,
-            images=image,
-            return_tensors="pt",
-        )
-        device = next(self._model.parameters()).device
-        inputs = {key: value.to(device) for key, value in inputs.items()}
+            language_hint = (
+                f"\nResponda em {self._config.language}."
+                if self._config.language
+                else ""
+            )
+            full_prompt = f"{prompt.strip()}{language_hint}"
 
-        generated = self._model.generate(
-            **inputs,
-            max_new_tokens=self._config.max_new_tokens,
-            do_sample=False,
-        )
-        text = self._processor.batch_decode(generated, skip_special_tokens=True)[0]
-        return text.strip()
+            inputs = self._processor(
+                text=full_prompt,
+                images=image,
+                return_tensors="pt",
+            )
+            device = next(self._model.parameters()).device
+            inputs = {key: value.to(device) for key, value in inputs.items()}
+
+            generated = self._model.generate(
+                **inputs,
+                max_new_tokens=self._config.max_new_tokens,
+                do_sample=False,
+            )
+            text = self._processor.batch_decode(generated, skip_special_tokens=True)[0]
+            return text.strip()

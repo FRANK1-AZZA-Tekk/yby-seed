@@ -54,6 +54,12 @@ def test_fusion_config_invalid_quantization() -> None:
         FusionConfig.from_env({"FUSION_QUANTIZATION": "fp32"})
 
 
+def test_fusion_config_invalid_max_new_tokens_not_int() -> None:
+    """A3: FUSION_MAX_NEW_TOKENS inválido → ValueError clara."""
+    with pytest.raises(ValueError, match="FUSION_MAX_NEW_TOKENS deve ser um inteiro válido"):
+        FusionConfig.from_env({"FUSION_MAX_NEW_TOKENS": "abc"})
+
+
 class _FakeProcessor:
     def __call__(self, text: str, images: object, return_tensors: str) -> dict[str, MagicMock]:
         assert return_tensors == "pt"
@@ -99,6 +105,78 @@ def test_fusion_client_analyze_with_mocks(tmp_path: Path) -> None:
     result = client.analyze(image, "Descreva a imagem.")
     assert "gato" in result.lower()
     model.generate.assert_called_once()
+
+
+def test_fusion_client_invalid_image_bytes_clear_error(tmp_path: Path) -> None:
+    """A4: bytes inválidos → ValueError 'Imagem inválida'."""
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        pytest.skip("Pillow não instalado")
+
+    bad = tmp_path / "bad.bin"
+    bad.write_bytes(b"not-an-image")
+    cfg = FusionConfig(
+        model_path="fake/model",
+        device="cpu",
+        quantization="none",
+        max_new_tokens=64,
+    )
+    client = FusionClient(cfg, processor=_FakeProcessor(), model=_FakeModel(), eager_load=False)
+    with pytest.raises(ValueError, match="Imagem inválida"):
+        client.analyze(bad, "Descreva.")
+
+
+def test_fusion_client_analyze_serializes_concurrent_calls(tmp_path: Path) -> None:
+    """A6: duas analyzes concorrentes sem corrida (lock)."""
+    import threading
+    import time
+
+    try:
+        from PIL import Image
+
+        image = tmp_path / "foto.png"
+        Image.new("RGB", (1, 1), color=(0, 128, 0)).save(image)
+    except ImportError:
+        pytest.skip("Pillow não instalado")
+
+    active = 0
+    max_active = 0
+    lock = threading.Lock()
+
+    class _SerialModel(_FakeModel):
+        def generate(self, **kwargs):
+            nonlocal active, max_active
+            with lock:
+                active += 1
+                max_active = max(max_active, active)
+            time.sleep(0.05)
+            with lock:
+                active -= 1
+            return MagicMock()
+
+    cfg = FusionConfig(
+        model_path="fake/model",
+        device="cpu",
+        quantization="none",
+        max_new_tokens=64,
+    )
+    client = FusionClient(cfg, processor=_FakeProcessor(), model=_SerialModel(), eager_load=False)
+    errors: list[BaseException] = []
+
+    def _run() -> None:
+        try:
+            client.analyze(image, "Descreva.")
+        except BaseException as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    threads = [threading.Thread(target=_run) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=2)
+    assert not errors
+    assert max_active == 1
 
 
 def test_register_fusion_route_adds_entry() -> None:

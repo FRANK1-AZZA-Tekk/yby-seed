@@ -24,6 +24,7 @@ from src.vision.fusion.config import FusionConfig
 logger = logging.getLogger(__name__)
 
 DEFAULT_INFERENCE_TIMEOUT_S = 120.0
+MAX_IMAGE_BYTES = 10 * 1024 * 1024
 
 
 class ChatMessage(BaseModel):
@@ -74,7 +75,11 @@ def _write_temp_image(data: bytes, suffix: str = ".png") -> Path:
     fd, name = tempfile.mkstemp(suffix=suffix)
     os.close(fd)
     path = Path(name)
-    path.write_bytes(data)
+    try:
+        path.write_bytes(data)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
     return path
 
 
@@ -128,6 +133,11 @@ def create_app(
                 body = await image.read()
                 if not body:
                     raise HTTPException(status_code=400, detail="Imagem vazia.")
+                if len(body) > MAX_IMAGE_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"Imagem excede o limite de {MAX_IMAGE_BYTES} bytes.",
+                    )
                 raw_suffix = Path(getattr(image, "filename", None) or "upload.png").suffix.casefold()
                 suffix = raw_suffix if raw_suffix in _ALLOWED_IMAGE_SUFFIXES else ".png"
                 temp_path = _write_temp_image(body, suffix=suffix)
@@ -151,6 +161,11 @@ def create_app(
                     raise HTTPException(status_code=400, detail="image_url base64 inválido.") from exc
                 if not image_bytes:
                     raise HTTPException(status_code=400, detail="Imagem vazia.")
+                if len(image_bytes) > MAX_IMAGE_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"Imagem excede o limite de {MAX_IMAGE_BYTES} bytes.",
+                    )
                 temp_path = _write_temp_image(image_bytes)
 
             loop = asyncio.get_running_loop()
@@ -164,6 +179,12 @@ def create_app(
                 raise HTTPException(status_code=504, detail="Tempo esgotado na inferência.") from exc
             except FileNotFoundError as exc:
                 raise HTTPException(status_code=404, detail="Imagem não encontrada.") from exc
+            except ValueError as exc:
+                detail = str(exc) or "Imagem inválida."
+                if detail.startswith("Imagem inválida"):
+                    raise HTTPException(status_code=400, detail=detail) from exc
+                logger.exception("Falha na inferência FUSION")
+                raise HTTPException(status_code=500, detail="Erro na inferência.") from exc
             except Exception as exc:  # noqa: BLE001
                 logger.exception("Falha na inferência FUSION")
                 raise HTTPException(status_code=500, detail="Erro na inferência.") from exc
