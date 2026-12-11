@@ -55,7 +55,14 @@ def test_bug1_cache_nuvem_nunca_e_lido_no_caminho_local() -> None:
     cfg = _config(local_model="shared-model", cloud_model="shared-model")
     ollama = FakeOllama(text="resposta-local")
     cloud = FakeCloud(text="resposta-nuvem")
-    engine = HybridEngine(cfg, ollama, cloud, cache=cache)
+    engine = HybridEngine(
+        cfg,
+        ollama,
+        cloud,
+        cache=cache,
+        confirm_fn=lambda _msg: True,
+        has_tty_fn=lambda: True,
+    )
 
     assert engine._cloud_cache_tag().startswith(f"{CLOUD_CACHE_PREFIX}:")
     assert LOCAL_CACHE_TAG != CLOUD_CACHE_PREFIX
@@ -100,7 +107,14 @@ def test_bug2_cache_local_nao_e_servido_como_fallback_de_nuvem() -> None:
     cache = ResponseCache(ttl_seconds=60)
     ollama = FakeOllama(text="cache-local-antigo")
     cloud = FakeCloud(error=ProviderError("HTTP 503"))
-    engine = HybridEngine(_config(), ollama, cloud, cache=cache)
+    engine = HybridEngine(
+        _config(),
+        ollama,
+        cloud,
+        cache=cache,
+        confirm_fn=lambda _msg: True,
+        has_tty_fn=lambda: True,
+    )
 
     # Popula o cache local em um pedido intencionalmente local.
     first = engine.reply("explica listas")

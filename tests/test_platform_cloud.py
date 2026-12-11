@@ -202,6 +202,8 @@ def test_motor_usa_cache_na_segunda_chamada_nuvem() -> None:
         chain,
         cloud_chain=chain,
         cache=ResponseCache(ttl_seconds=60.0),
+        confirm_fn=lambda _msg: True,
+        has_tty_fn=lambda: True,
     )
     first = engine.reply("pensa mais sobre listas")
     second = engine.reply("pensa mais sobre listas")
@@ -226,6 +228,8 @@ def test_contexto_truncado_antes_da_nuvem() -> None:
         chain,
         cloud_chain=chain,
         cache=ResponseCache(ttl_seconds=0),
+        confirm_fn=lambda _msg: True,
+        has_tty_fn=lambda: True,
     )
     reply = engine.reply(long_prompt)
     assert reply.provider == "cloud"
