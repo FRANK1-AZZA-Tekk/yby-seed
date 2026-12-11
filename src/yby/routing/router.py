@@ -21,6 +21,7 @@ from src.engine.cloud_usage_log import (
     CloudUsageLog,
     utc_timestamp,
 )
+from src.yby.hardware_profile import default_code_model, default_fast_model, resolve_gpu_profile
 from src.yby.routing.cache import (
     CacheBackend,
     InMemoryCacheBackend,
@@ -64,7 +65,7 @@ class RouterConfig:
 
     ollama_base_url: str = "http://127.0.0.1:11434/v1"
     fast_model: str = "qwen2.5-coder:3b"
-    code_model: str = "qwen2.5-coder:7b"
+    code_model: str = "qwen2.5-coder:3b"
     cloud_base_url: str = "https://openrouter.ai/api/v1"
     cloud_model: str = "openrouter/free"
     cloud_api_key: str = ""
@@ -77,6 +78,9 @@ class RouterConfig:
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> RouterConfig:
         source = environ if environ is not None else os.environ
+        profile = resolve_gpu_profile(source)
+        fast_default = default_fast_model(profile, source)
+        code_default = default_code_model(profile, source)
         ollama_raw = (
             source.get("YBY_OLLAMA_BASE_URL")
             or source.get("OLLAMA_API_BASE")
@@ -102,10 +106,8 @@ class RouterConfig:
 
         return cls(
             ollama_base_url=ollama_v1,
-            fast_model=source.get("YBY_FAST_MODEL", "qwen2.5-coder:3b").strip()
-            or "qwen2.5-coder:3b",
-            code_model=source.get("YBY_CODE_MODEL", "qwen2.5-coder:7b").strip()
-            or "qwen2.5-coder:7b",
+            fast_model=source.get("YBY_FAST_MODEL", fast_default).strip() or fast_default,
+            code_model=source.get("YBY_CODE_MODEL", code_default).strip() or code_default,
             cloud_base_url=(
                 source.get("YBY_CLOUD_BASE_URL", "https://openrouter.ai/api/v1").strip()
                 or "https://openrouter.ai/api/v1"
