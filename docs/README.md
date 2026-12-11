@@ -50,7 +50,7 @@ Textos úteis como referência, **desatualizados** em relação a D3–D15. Não
 |---|---|
 | Arquiteturas / matrizes antigas | `archive/historical/ARCHITECTURE*.md`, `HYBRID_ARCHITECTURE.md`, `MODEL_MATRIX.md`, `architecture/` |
 | Mobile na raiz de docs | `archive/historical/MOBILE_SETUP.md`, `ANDROID_OPTIMIZATIONS.md` (preferir `future/`) |
-| Custos / quickstart / PC-first | `PLANEJAMENTO-CUSTOS-IA.md`, `QUICKSTART.md`, `PLANO-PC-FIRST.md`, `PC_DEPLOYMENT.md` |
+| Custos / quickstart / PC-first | `archive/historical/PLANEJAMENTO-CUSTOS-IA.md`, `archive/historical/QUICKSTART.md`, `archive/historical/PLANO-PC-FIRST.md`, `archive/historical/PC_DEPLOYMENT.md` |
 | Processo / instituto / financiamento | `FLUXO-TRABALHO.md`, `GOVERNMENT_FUNDING.md`, `EXECUTIVE_SUMMARY.md`, `AGENTIC_SDLC.md`, `cybertupa/` |
 | Checklists / offline / obs | `OPTIMIZATION_CHECKLIST.md`, `OTIMIZACOES.md`, `OFFLINE_FIRST.md`, `OBSERVABILITY.md`, `AUTO_EVOLUTION.md` |
 | Segurança auxiliar / Strix | `SECURITY_BEST_PRACTICES.md`, `SECURITY_SCANNING_STRIX.md` |
