@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yby.local/schemas/swarm_intent.schema.json",
+  "title": "YBY Swarm Intent",
+  "description": "Envelope único de intenção do enxame físico. Mesmo JSON em MQTT (yby/swarm/intent/<node_id>), BLE e LoRa. Validação hub-side: src/yby/swarm/schemas.py. Serialização embarcada: firmware/common/yby_swarm_protocol.h.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sensor",
+    "confidence",
+    "intent",
+    "args",
+    "execution_node",
+    "transport"
+  ],
+  "properties": {
+    "sensor": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 63,
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+      "description": "Nó que capturou o contexto. Ex.: yby-glass-01."
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Confiança da classificação local, single-shot. Fora de [0, 1] é rejeitado."
+    },
+    "intent": {
+      "type": "string",
+      "enum": [
+        "capture_context",
+        "capture_audio",
+        "capture_vision",
+        "publish_telemetry",
+        "display_status",
+        "lora_relay",
+        "ble_advertise",
+        "confirm_action",
+        "power_sleep",
+        "route_intent"
+      ]
+    },
+    "args": {
+      "type": "object",
+      "maxProperties": 8,
+      "propertyNames": { "minLength": 1, "maxLength": 32 },
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "string", "maxLength": 64 },
+          { "type": "number" },
+          { "type": "boolean" },
+          { "type": "null" }
+        ]
+      },
+      "description": "Argumentos da ferramenta física. Chaves curtas; valores só string, número, boolean ou null."
+    },
+    "execution_node": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 63,
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+      "description": "Nó que deve executar após o fan-in. Ex.: yby-core."
+    },
+    "transport": {
+      "type": "string",
+      "enum": ["mqtt", "ble", "lora"]
+    }
+  },
+  "examples": [
+    {
+      "sensor": "yby-glass-01",
+      "confidence": 0.96,
+      "intent": "capture_context",
+      "args": { "mode": "vision_note" },
+      "execution_node": "yby-core",
+      "transport": "mqtt"
+    }
+  ]
+}

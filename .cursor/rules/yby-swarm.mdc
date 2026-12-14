@@ -1,0 +1,72 @@
+---
+description: Enxame físico offline-first — separação IA/C++, bounded job por nó e contrato de intenção
+globs:
+alwaysApply: true
+---
+
+# YBY SWARM — Enxame Físico Offline-First
+
+Complementa `yby.mdc`, `yby-seed.mdc`, `yby-economy.mdc` e `yby-core.mdc`. Não os substitui.
+
+Esta regra define o padrão **Capturar (Fan-out) → Reduzir intenção em JSON (Barrier) → Rotear/Executar (Fan-in)**. Ela **não** afirma que o runtime do enxame, o broker ou o firmware de cada placa já estejam prontos neste repositório.
+
+Fronteiras vigentes: D1/D7/D16 — firmware de dispositivo (T-Watch, LVGL, flash USB) permanece fora do `yby-seed`, salvo o header de contrato pedido explicitamente (`firmware/common/yby_swarm_protocol.h`). O núcleo `ask` (D5/D12) não depende deste contrato.
+
+## 1. Fluxo
+
+1. **Fan-out (capturar):** cada nó lê só o hardware local (câmera, I2S nativo, teclado, rádio). A captura é dado. Não é comando e não aprova efeito colateral.
+2. **Barrier (reduzir):** fala ou texto ambíguo vira **um** envelope JSON de intenção. Classificação local, *single-shot function calling*, sem loop de agente e sem nuvem.
+3. **Fan-in (rotear/executar):** o PC Hub (`yby-core` / `desktop-yby`) valida o envelope, escolhe o `execution_node` e só então aciona a porta determinística (`src/safety` no hub). O LLM não aprova GPIO, energia, rádio nem shell.
+
+Transporte do envelope: MQTT `yby/swarm/intent/<node_id>`, BLE ou LoRa. O JSON é o mesmo nos três meios. Tamanho serializado: MQTT ≤ 1024 bytes; BLE ≤ 180; LoRa ≤ 220.
+
+Contrato: [`schemas/swarm_intent.schema.json`](../../schemas/swarm_intent.schema.json) e [`firmware/common/yby_swarm_protocol.h`](../../firmware/common/yby_swarm_protocol.h). Validação hub-side: `src/yby/swarm/schemas.py`.
+
+## 2. Separação estrita — IA vs. C++ determinístico
+
+Micro-modelos locais fazem **somente** classificação de intenção a partir de fala ou texto ambíguo. A saída válida é o envelope (`sensor`, `confidence`, `intent`, `args`, `execution_node`, `transport`). Confiança baixa, JSON inválido ou intenção fora da allowlist do nó: recusar. Sem retry em nuvem e sem fallback silencioso (D12).
+
+Obrigatório em **C++ determinístico puro**, sem LLM no caminho:
+
+- *debounce* e leitura de GPIO
+- controle de energia (sleep, wake, orçamento de bateria)
+- publicação MQTT
+- pacotes BLE BTHome
+- envio e recepção LoRa / Meshtastic
+
+O modelo não monta pacote de rádio, não decide deep sleep e não escreve pino.
+
+Inferência e treino do hub: Ollama e LiteLLM locais. Mosquitto no PC Hub. Nenhuma API externa para classificar intenção do enxame.
+
+## 3. Especialização por nó (*Bounded Job*)
+
+Cada firmware conhece **somente** as 3–4 ferramentas físicas daquele hardware. Prompt genérico, catálogo aberto de tools ou “faz qualquer coisa” são proibidos.
+
+| Nó | Hardware | Ferramentas permitidas |
+|---|---|---|
+| `atoms3r-desk-01` | M5Stack AtomS3R Cam + Echo Base; 8 MB Flash, 8 MB PSRAM; mic I2S da Echo Base | `capture_vision`, `capture_audio`, `publish_intent`, `display_status` |
+| `yby-glass-01` | Seeed XIAO ESP32-S3 Sense, OV3660; 8 MB Flash, 8 MB PSRAM; mic I2S da placa de expansão; LiPo 500 mAh | `capture_vision`, `capture_audio`, `publish_intent`, `power_sleep` |
+| `cardputer-lora-01` | M5Stack Cardputer ADV + LoRa | `read_keyboard`, `lora_send`, `lora_recv`, `display_status` |
+| `twatch-01` | LILYGO T-Watch S3 Plus; BLE; LoRa só quando a fatia do `yby-watch` autorizar | `ble_advertise`, `display_status`, `confirm_action`, `publish_intent` |
+| `cybertupa-ui` | ESP32-P4+C6, display 4.3" | `display_status`, `confirm_action`, `publish_intent` |
+| `yby-core` | PC Hub: Mosquitto, Ollama, LiteLLM | valida envelope, roteia, executa via safety. Não é sensor |
+
+`yby-glass-01` tem prioridade máxima de economia energética: captura sob demanda, publica o envelope e volta a `power_sleep` em C++. Sem stream contínuo.
+
+Intenções do envelope (allowlist do contrato): `capture_context`, `capture_audio`, `capture_vision`, `publish_telemetry`, `display_status`, `lora_relay`, `ble_advertise`, `confirm_action`, `power_sleep`, `route_intent`. O nó só emite as que o seu *bounded job* cobre.
+
+## 4. Memória e áudio das placas ESP32-S3 da bancada
+
+As placas atuais têm **8 MB de Flash**. Não configurar partição de 16 MB nem mapear modelo de 14 MB em `0x400000`. Perfil `N16R8` (16 MB) fica só como *target* opcional futuro, fora do firmware padrão.
+
+Áudio: usar o I2S nativo da Echo Base (`atoms3r-desk-01`) e da placa de expansão do XIAO Sense (`yby-glass-01`). Não adicionar microfone externo INMP441.
+
+## 5. Interface tática
+
+`cybertupa-ui` segue *Function Over Form*. Tokens de produto do cockpit e do wearable: monócromo U0 em [`docs/ui/DESIGN.md`](../../docs/ui/DESIGN.md). A tríade `#0D0D0D` / `#F5F5F2` / `#00FF66` é legado de vault e de contratos antigos; `#00FF66` não entra como token de produto em UI nova.
+
+## 6. O que esta fatia não entrega
+
+- Firmware completo das placas, PlatformIO de cada nó, partições ou flash USB.
+- Assinante MQTT, ponte BLE/LoRa ou execução automática de intenção no `ask`.
+- Dependência nova de nuvem, treino remoto ou broker fora da LAN.
