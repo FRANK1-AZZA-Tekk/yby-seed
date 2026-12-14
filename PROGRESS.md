@@ -4,16 +4,16 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-08 (onda R0 — verdade documental). **HEAD de referência:** `main` @ `a42d03c`.
+**Atualizado:** 2026-12-14 (contrato do enxame físico). **HEAD de referência:** `main` @ `97b1184`.
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | R0: alinhar docs à realidade do código (D8 auto-note, vault sem injeção no `ask`, Watch W0, skips, Fase P = VALIDADO_REPO). |
-| **Branch** | `cursor/r0-verdade-documental-6366` |
-| **Validação local** | Grep de frases proibidas + diff exclusivo de documentação (sem mudança de runtime). |
-| **Entrega anterior** | #121 entrou em `main` via [#221](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/221) (`a42d03c`). |
-| **Pendência real** | Docs R0 em PR; Fase P no Hub físico ainda pendente (ver [PHASE-P-CHECKLIST](docs/PHASE-P-CHECKLIST.md)). |
-| **Próxima sugerida** | Após merge R0: backlog docs/stubs ou R6–R12 com aceite por item; smokes Ollama/OpenRouter no PC Hub. |
+| **Tarefa desta linha** | Definir o contrato do enxame físico offline-first: regra Cursor, schema JSON, header C++ e validador hub-side. Sem firmware de placa e sem assinante MQTT. |
+| **Branch** | `cursor/physical-swarm-architecture-4d52` |
+| **Validação local** | `tests/yby/test_swarm_contract.py`: 12 passed. Smoke C++ com ArduinoJson 7.4.2: roundtrip MQTT ok e confiança 1.5 recusada. `make doctor` PASS; `make lint` ok; `make test`: 1423 passed, 3 skipped. |
+| **Entrega anterior** | R0 documental entrou em `main` via #225 (`97b1184`). |
+| **Pendência real** | O pedido de implementação chegou cortado após o JSON de exemplo. Fan-in MQTT, firmware por nó e partições 8 MB não foram especificados por completo e não foram implementados. Fase P no Hub físico continua pendente. |
+| **Próxima sugerida** | Completar o enunciado (fan-in, nós, partições) numa rodada seguinte, sem recolocar firmware de dispositivo no seed além do header de contrato. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
 ## Checklist de aceite do núcleo (consolidado)

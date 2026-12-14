@@ -10,4 +10,5 @@ __all__ = [
     "obsidian_rag",
     "rea",
     "routing",
+    "swarm",
 ]
