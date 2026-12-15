@@ -32,3 +32,42 @@ export interface CockpitWebhookResponse {
   detail: string;
   data: Record<string, unknown>;
 }
+
+export type FeedCategory =
+  | "telemetry"
+  | "agent_suggestion"
+  | "background_task"
+  | "alert";
+
+export type FeedItemStatus =
+  | "pending"
+  | "running"
+  | "awaiting_approval"
+  | "approved"
+  | "dismissed"
+  | "done"
+  | "failed"
+  | "reverted";
+
+export interface FeedItem {
+  id: string;
+  timestamp: string;
+  source_node: string;
+  category: FeedCategory;
+  summary: string;
+  action_payload: Record<string, unknown>;
+  status: FeedItemStatus;
+  topic: string | null;
+  result: Record<string, unknown>;
+}
+
+export interface FeedListResponse {
+  items: FeedItem[];
+  total: number;
+}
+
+export interface FeedDecisionResponse {
+  ok: boolean;
+  item: FeedItem;
+  detail: string;
+}

@@ -1,0 +1,15 @@
+kind: model_profile
+name: hybrid-nonsensitive
+version: 1.0.0
+description: >-
+  Híbrido sob demanda via LiteLLM apenas para payloads não-sensíveis;
+  nuvem nunca é fallback automático silencioso (D12)
+backend: litellm
+litellm_model: yby-cloud-frontier
+latency_class: heavy
+sensitivity: nonsensitive
+offline_safe: false
+max_vram_gb: 4.0
+tags:
+  - litellm
+  - optional-cloud

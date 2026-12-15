@@ -1,0 +1,13 @@
+kind: model_profile
+name: local-code
+version: 1.0.0
+description: Perfil código local (Ollama 7B híbrido GPU+RAM no PC Hub)
+backend: ollama
+litellm_model: yby-code
+latency_class: balanced
+sensitivity: private
+offline_safe: true
+max_vram_gb: 4.0
+tags:
+  - ollama
+  - code

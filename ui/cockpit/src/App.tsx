@@ -1,10 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { Circle } from "@phosphor-icons/react/dist/ssr/Circle";
-import { fetchStatus, postWebhook, CockpitApiError } from "./api/cockpitClient";
+import {
+  approveFeedItem,
+  dismissFeedItem,
+  fetchFeed,
+  fetchStatus,
+  postWebhook,
+  subscribeFeedSse,
+  CockpitApiError,
+} from "./api/cockpitClient";
 import { readToken, writeToken } from "./api/token";
-import type { CockpitAction, CockpitStatus } from "./api/types";
+import type { CockpitAction, CockpitStatus, FeedItem } from "./api/types";
 import { ActionsPanel } from "./components/ActionsPanel";
 import { AuthTokenForm } from "./components/AuthTokenForm";
+import { FeedPanel } from "./components/FeedPanel";
 import { StatusPanel } from "./components/StatusPanel";
 
 function errorMessage(err: unknown): string {
@@ -18,6 +27,11 @@ function errorMessage(err: unknown): string {
   return "Falha desconhecida";
 }
 
+function upsertFeedItem(prev: FeedItem[], next: FeedItem): FeedItem[] {
+  const without = prev.filter((item) => item.id !== next.id);
+  return [next, ...without].slice(0, 40);
+}
+
 export default function App() {
   const [token, setToken] = useState(() => readToken());
   const [status, setStatus] = useState<CockpitStatus | null>(null);
@@ -26,6 +40,10 @@ export default function App() {
   const [busy, setBusy] = useState<CockpitAction | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [lastDetail, setLastDetail] = useState<string | null>(null);
+  const [feedItems, setFeedItems] = useState<FeedItem[]>([]);
+  const [feedLoading, setFeedLoading] = useState(false);
+  const [feedError, setFeedError] = useState<string | null>(null);
+  const [feedBusyId, setFeedBusyId] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setStatusLoading(true);
@@ -41,9 +59,43 @@ export default function App() {
     }
   }, [token]);
 
+  const refreshFeed = useCallback(async () => {
+    setFeedLoading(true);
+    setFeedError(null);
+    try {
+      const next = await fetchFeed(token);
+      setFeedItems(next.items);
+    } catch (err) {
+      setFeedError(errorMessage(err));
+    } finally {
+      setFeedLoading(false);
+    }
+  }, [token]);
+
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    void refreshFeed();
+  }, [refreshFeed]);
+
+  useEffect(() => {
+    const stop = subscribeFeedSse(
+      token,
+      (item) => setFeedItems((prev) => upsertFeedItem(prev, item)),
+      () => {
+        /* SSE opcional — polling via refreshFeed permanece */
+      },
+    );
+    const timer = window.setInterval(() => {
+      void refreshFeed();
+    }, 15000);
+    return () => {
+      stop();
+      window.clearInterval(timer);
+    };
+  }, [token, refreshFeed]);
 
   const runAction = async (
     action: CockpitAction,
@@ -59,6 +111,34 @@ export default function App() {
       setActionError(errorMessage(err));
     } finally {
       setBusy(null);
+    }
+  };
+
+  const onApproveFeed = async (id: string) => {
+    setFeedBusyId(id);
+    setFeedError(null);
+    try {
+      const res = await approveFeedItem(token, id);
+      setFeedItems((prev) => upsertFeedItem(prev, res.item));
+      setLastDetail(res.detail);
+    } catch (err) {
+      setFeedError(errorMessage(err));
+    } finally {
+      setFeedBusyId(null);
+    }
+  };
+
+  const onDismissFeed = async (id: string) => {
+    setFeedBusyId(id);
+    setFeedError(null);
+    try {
+      const res = await dismissFeedItem(token, id);
+      setFeedItems((prev) => upsertFeedItem(prev, res.item));
+      setLastDetail(res.detail);
+    } catch (err) {
+      setFeedError(errorMessage(err));
+    } finally {
+      setFeedBusyId(null);
     }
   };
 
@@ -84,12 +164,23 @@ export default function App() {
         </div>
 
         <div className="yby-layout">
-          <StatusPanel
-            status={status}
-            loading={statusLoading}
-            error={statusError}
-            onRefresh={() => void refresh()}
-          />
+          <div className="yby-stack">
+            <StatusPanel
+              status={status}
+              loading={statusLoading}
+              error={statusError}
+              onRefresh={() => void refresh()}
+            />
+            <FeedPanel
+              items={feedItems}
+              loading={feedLoading}
+              error={feedError}
+              busyId={feedBusyId}
+              onRefresh={() => void refreshFeed()}
+              onApprove={(id) => void onApproveFeed(id)}
+              onDismiss={(id) => void onDismissFeed(id)}
+            />
+          </div>
           <div className="yby-stack">
             <AuthTokenForm
               initialToken={token}

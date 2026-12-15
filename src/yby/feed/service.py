@@ -1,0 +1,289 @@
+"""Serviço do Agent Feed: cards vivos, workers em background e HITL 1-toque."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import Awaitable, Callable
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from src.yby.audio.mqtt_bus import InMemoryMqttBus, MqttPublisher
+from src.yby.extensions.intent_control import IntentControlError, SystemIntentController
+from src.yby.feed.schemas import FeedEventIn, FeedItem, FeedItemCreate
+from src.yby.feed.store import FeedStore
+
+FEED_MQTT_PREFIX = "yby/feed"
+ActionHandler = Callable[[FeedItem], Awaitable[dict[str, Any]]]
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class FeedServiceError(RuntimeError):
+    def __init__(self, detail: str, *, status_code: int = 400) -> None:
+        super().__init__(detail)
+        self.detail = detail
+        self.status_code = status_code
+
+
+class FeedService:
+    """Orquestra persistência, MQTT `yby/feed/#` e execução em background."""
+
+    def __init__(
+        self,
+        *,
+        store: FeedStore | None = None,
+        db_path: Path | None = None,
+        mqtt_bus: MqttPublisher | None = None,
+        intent: SystemIntentController | None = None,
+        action_handlers: dict[str, ActionHandler] | None = None,
+    ) -> None:
+        if store is not None:
+            self.store = store
+        else:
+            path = db_path or Path("logs/yby_feed.sqlite3")
+            self.store = FeedStore(path)
+        self.mqtt_bus: MqttPublisher = mqtt_bus or InMemoryMqttBus()
+        self.intent = intent or SystemIntentController()
+        self._handlers: dict[str, ActionHandler] = action_handlers or {}
+        self._subscribers: list[asyncio.Queue[FeedItem]] = []
+        self._bg_tasks: set[asyncio.Task[Any]] = set()
+        self._register_default_handlers()
+
+    def _register_default_handlers(self) -> None:
+        if "system_intent" not in self._handlers:
+            self._handlers["system_intent"] = self._handle_system_intent
+        if "noop" not in self._handlers:
+            self._handlers["noop"] = self._handle_noop
+
+    async def ensure_ready(self) -> None:
+        await self.store.ensure_schema()
+
+    def subscribe(self) -> asyncio.Queue[FeedItem]:
+        queue: asyncio.Queue[FeedItem] = asyncio.Queue(maxsize=256)
+        self._subscribers.append(queue)
+        return queue
+
+    def unsubscribe(self, queue: asyncio.Queue[FeedItem]) -> None:
+        if queue in self._subscribers:
+            self._subscribers.remove(queue)
+
+    async def _broadcast(self, item: FeedItem) -> None:
+        dead: list[asyncio.Queue[FeedItem]] = []
+        for queue in self._subscribers:
+            try:
+                queue.put_nowait(item)
+            except asyncio.QueueFull:
+                dead.append(queue)
+        for queue in dead:
+            self.unsubscribe(queue)
+
+    async def _publish_mqtt(self, item: FeedItem) -> None:
+        topic = f"{FEED_MQTT_PREFIX}/{item.category}/{item.id}"
+        payload = item.model_dump(mode="json")
+        await self.mqtt_bus.publish(topic, json.dumps(payload, ensure_ascii=False), qos=1)
+
+    async def create_item(self, body: FeedItemCreate) -> FeedItem:
+        item = FeedItem(
+            source_node=body.source_node,
+            category=body.category,
+            summary=body.summary,
+            action_payload=body.action_payload,
+            status=body.status,
+            topic=body.topic,
+            timestamp=_utc_now(),
+        )
+        await self.store.insert(item)
+        await self._publish_mqtt(item)
+        await self._broadcast(item)
+        if item.category == "background_task" and item.status in {"pending", "running"}:
+            self.spawn_background(item.id)
+        return item
+
+    async def ingest_event(self, event: FeedEventIn) -> FeedItem:
+        return await self.create_item(
+            FeedItemCreate(
+                source_node=event.source_node,
+                category=event.category,
+                summary=event.summary,
+                action_payload=event.action_payload,
+                status=event.status,
+                topic=event.topic,
+            )
+        )
+
+    async def ingest_mqtt_payload(self, topic: str, payload: str | bytes) -> FeedItem:
+        raw = payload.decode("utf-8") if isinstance(payload, bytes) else payload
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            raise FeedServiceError("payload MQTT do feed deve ser objeto JSON")
+        data.setdefault("topic", topic)
+        event = FeedEventIn.model_validate(data)
+        return await self.ingest_event(event)
+
+    async def list_items(
+        self,
+        *,
+        limit: int = 50,
+        status: str | None = None,
+    ) -> tuple[list[FeedItem], int]:
+        items = await self.store.list_items(limit=limit, status=status)  # type: ignore[arg-type]
+        total = await self.store.count(status=status)  # type: ignore[arg-type]
+        return items, total
+
+    async def get_item(self, item_id: str) -> FeedItem:
+        item = await self.store.get(item_id)
+        if item is None:
+            raise FeedServiceError("item do feed não encontrado", status_code=404)
+        return item
+
+    def spawn_background(self, item_id: str) -> asyncio.Task[Any]:
+        task = asyncio.create_task(self._run_background(item_id), name=f"feed-bg-{item_id}")
+        self._bg_tasks.add(task)
+        task.add_done_callback(self._bg_tasks.discard)
+        return task
+
+    async def _run_background(self, item_id: str) -> FeedItem:
+        item = await self.get_item(item_id)
+        running = await self.store.update(item_id, status="running")
+        assert running is not None
+        await self._broadcast(running)
+        try:
+            requires = bool(running.action_payload.get("requires_approval", True))
+            if requires:
+                # Preparação apenas — side effects ficam para approve (HITL).
+                result = {
+                    "ok": True,
+                    "prepared": True,
+                    "action": running.action_payload.get("action"),
+                    "item_id": item.id,
+                }
+                status = "awaiting_approval"
+            else:
+                result = await self._execute_action(running)
+                status = "done"
+            updated = await self.store.update(
+                item_id,
+                status=status,
+                result=result,
+            )
+            assert updated is not None
+            await self._publish_mqtt(updated)
+            await self._broadcast(updated)
+            return updated
+        except Exception as exc:  # noqa: BLE001
+            failed = await self.store.update(
+                item_id,
+                status="failed",
+                result={"error": str(exc)},
+            )
+            assert failed is not None
+            await self._broadcast(failed)
+            return failed
+
+    async def approve(self, item_id: str) -> FeedItem:
+        item = await self.get_item(item_id)
+        if item.status not in {"awaiting_approval", "pending"}:
+            raise FeedServiceError(
+                f"item não está aguardando aprovação (status={item.status})"
+            )
+        result = await self._execute_action(item)
+        updated = await self.store.update(
+            item_id,
+            status="approved",
+            result={**item.result, **result, "approved_at": _utc_now().isoformat()},
+        )
+        assert updated is not None
+        # Marca done após apply bem-sucedido.
+        done = await self.store.update(item_id, status="done", result=updated.result)
+        assert done is not None
+        await self._publish_mqtt(done)
+        await self._broadcast(done)
+        return done
+
+    async def dismiss(self, item_id: str) -> FeedItem:
+        item = await self.get_item(item_id)
+        if item.status in {"done", "dismissed", "reverted"}:
+            raise FeedServiceError(f"item já finalizado (status={item.status})")
+        updated = await self.store.update(
+            item_id,
+            status="dismissed",
+            result={**item.result, "dismissed_at": _utc_now().isoformat()},
+        )
+        assert updated is not None
+        await self._publish_mqtt(updated)
+        await self._broadcast(updated)
+        return updated
+
+    async def revert(self, item_id: str) -> FeedItem:
+        """Reverte a última alteração de system_intent associada ao card."""
+
+        item = await self.get_item(item_id)
+        action = str(item.action_payload.get("action") or "")
+        if action != "system_intent":
+            raise FeedServiceError("somente ações system_intent são reversíveis aqui")
+        try:
+            change = self.intent.undo_last()
+        except IntentControlError as exc:
+            raise FeedServiceError(str(exc)) from exc
+        updated = await self.store.update(
+            item_id,
+            status="reverted",
+            result={
+                **item.result,
+                "reverted": {
+                    "key": change.key,
+                    "old_value": change.old_value,
+                    "new_value": change.new_value,
+                    "timestamp": change.timestamp,
+                },
+            },
+        )
+        assert updated is not None
+        await self._publish_mqtt(updated)
+        await self._broadcast(updated)
+        return updated
+
+    async def _execute_action(self, item: FeedItem) -> dict[str, Any]:
+        action = str(item.action_payload.get("action") or "noop")
+        handler = self._handlers.get(action)
+        if handler is None:
+            raise FeedServiceError(f"ação desconhecida: {action}")
+        return await handler(item)
+
+    async def _handle_noop(self, item: FeedItem) -> dict[str, Any]:
+        return {"ok": True, "action": "noop", "item_id": item.id}
+
+    async def _handle_system_intent(self, item: FeedItem) -> dict[str, Any]:
+        params = item.action_payload.get("params") or {}
+        if not isinstance(params, dict):
+            raise FeedServiceError("params de system_intent inválidos")
+        key = params.get("key")
+        if key == "undo":
+            change = self.intent.undo_last()
+            return {
+                "ok": True,
+                "action": "undo",
+                "key": change.key,
+                "old_value": change.old_value,
+                "new_value": change.new_value,
+            }
+        if not isinstance(key, str):
+            raise FeedServiceError("system_intent exige params.key")
+        value = params.get("value")
+        reason = str(params.get("reason") or f"feed:{item.id}")
+        try:
+            change = self.intent.apply(key, value, reason=reason)  # type: ignore[arg-type]
+        except IntentControlError as exc:
+            raise FeedServiceError(str(exc)) from exc
+        return {
+            "ok": True,
+            "action": "apply",
+            "key": change.key,
+            "old_value": change.old_value,
+            "new_value": change.new_value,
+            "timestamp": change.timestamp,
+        }

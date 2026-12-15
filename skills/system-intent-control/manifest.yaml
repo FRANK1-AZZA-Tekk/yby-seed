@@ -1,0 +1,19 @@
+kind: skill
+name: system-intent-control
+version: 1.0.0
+description: >-
+  Altera parâmetros operacionais seguros do YBY por intenção estruturada
+  com auditoria e undo (Settings Without the Search)
+permissions:
+  - settings_write
+mqtt_topics:
+  - yby/feed/#
+routes_allowed:
+  - /api/v1/feed
+offline_safe: true
+reversible: true
+tags:
+  - settings
+  - intent
+  - local
+  - hitl

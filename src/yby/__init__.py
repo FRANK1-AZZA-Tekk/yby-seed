@@ -7,6 +7,8 @@ __all__ = [
     "bridges",
     "cockpit",
     "edge_sync",
+    "extensions",
+    "feed",
     "obsidian_rag",
     "rea",
     "routing",

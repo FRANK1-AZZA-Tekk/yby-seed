@@ -45,7 +45,13 @@ def test_historical_docs_archived() -> None:
         assert (hist / name).is_file(), f"expected archived doc: {name}"
     # Must not remain at docs/ root
     assert not (ROOT / "docs" / "QUICKSTART.md").exists()
-    assert not (ROOT / "docs" / "architecture").exists()
+    # Pasta docs/architecture/ é para specs atuais (ex.: Agent Feed);
+    # o ARCHITECTURE.md histórico permanece só em archive/historical/.
+    arch = ROOT / "docs" / "architecture"
+    if arch.exists():
+        assert arch.is_dir()
+        assert not (arch / "ARCHITECTURE.md").exists()
+        assert (arch / "yby-agent-feed-and-plugins.md").is_file()
 
 
 def test_skill_catalog_has_skill_md() -> None:
