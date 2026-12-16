@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
-import type { CockpitStatus } from "./api/types";
+import type { CockpitStatus, FeedItem } from "./api/types";
 
 const sampleStatus: CockpitStatus = {
   status: "ok",
@@ -18,9 +18,43 @@ const sampleStatus: CockpitStatus = {
   indexed_chunks: 12,
 };
 
+const sampleFeedItem: FeedItem = {
+  id: "feed-1",
+  timestamp: "2026-12-15T22:00:00Z",
+  source_node: "pc-hub",
+  category: "agent_suggestion",
+  summary: "Ativar offline_strict",
+  action_payload: { action: "system_intent", requires_approval: true },
+  status: "awaiting_approval",
+  topic: null,
+  result: {},
+};
+
 function mockFetchOk() {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input);
+    if (url.includes("/stream/sse")) {
+      return new Response("event: ready\ndata: {\"ok\": true}\n\n", {
+        status: 200,
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    }
+    if (url.includes("/api/v1/feed/") && url.includes("/approve")) {
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          detail: "aprovado",
+          item: { ...sampleFeedItem, status: "done" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    if (url.includes("/api/v1/feed") && !url.includes("/webhook")) {
+      return new Response(
+        JSON.stringify({ items: [sampleFeedItem], total: 1 }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
     if (url.includes("/status")) {
       return new Response(JSON.stringify(sampleStatus), {
         status: 200,
@@ -53,6 +87,20 @@ describe("YBY Cockpit SPA", () => {
       expect(screen.getByText("FastAPI")).toBeInTheDocument();
     });
     expect(screen.getByText(/chunks 12/i)).toBeInTheDocument();
+  });
+
+  it("should render agent feed cards with one-tap approve", async () => {
+    const user = userEvent.setup();
+    mockFetchOk();
+    render(<App />);
+    expect(screen.getByRole("heading", { name: "C-FEED" })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/ativar offline_strict/i)).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole("button", { name: /aprovar/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/aprovado/i)).toBeInTheDocument();
+    });
   });
 
   it("should save token locally and send Authorization on refresh", async () => {

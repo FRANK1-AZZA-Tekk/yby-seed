@@ -1,0 +1,21 @@
+kind: plugin
+name: mqtt-bridge
+version: 1.0.0
+description: Ponte local Eclipse Mosquitto para telemetria e ações da malha YBY
+entrypoint: src.yby.audio.mqtt_bus:PahoMqttPublisher
+permissions:
+  - mqtt_pub
+  - mqtt_sub
+mqtt_topics:
+  - yby/feed/#
+  - yby/cockpit/action
+  - yby/watch/#
+routes_allowed:
+  - yby/feed/#
+  - yby/cockpit/action
+offline_safe: true
+requires_network: false
+tags:
+  - mqtt
+  - hardware
+  - local

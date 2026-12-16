@@ -11,7 +11,9 @@
 
 Não renomear/mover `skills/` sem atualizar defaults em `src/skills/` e `scripts/validate_skills.py`.
 
-Skills atuais: `api-integration`, `backup-automation`, `cli-import`, `data-processing`, `file-operations`, `notification-system`.
+Skills atuais: `api-integration`, `backup-automation`, `cli-import`, `data-processing`, `file-operations`, `notification-system`, `system-intent-control`.
+
+Contrato tipado (Pydantic) e política `offline_safe`: `src/yby/extensions/`. Catálogos irmãos: `plugins/`, `models/`, `harnesses/`. Ver [docs/architecture/yby-agent-feed-and-plugins.md](../docs/architecture/yby-agent-feed-and-plugins.md).
 
 ---
 

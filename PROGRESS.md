@@ -4,21 +4,21 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-11 (Fase 2 auditoria — P0/P1). **HEAD de referência:** branch `chore/audit-fix-organize` (base `main` @ `97b1184`).
+**Atualizado:** 2026-12-16 (Agent Feed + extensões plugáveis). **Branch:** `cursor/yby-agent-feed-extensions-473c` (rebase local sobre `main` @ `760d0da`, já com #226/#223).
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | Fase 2: perfil GPU seguro (`YBY_GPU_PROFILE=gtx1650_4gb`), HybridEngine fail-closed, links `PLANEJAMENTO-CUSTOS-IA`. |
-| **Branch** | `chore/audit-fix-organize` |
-| **Validação local** | `make doctor` / `make lint` / `make test` nesta branch (ver PR). |
-| **Resolvido nesta fase** | Default malha/LiteLLM 3B no perfil 1650; FUSION off por padrão; `confirm_fn=None` não auto-aprova nuvem; links mortos de custos apontam para `docs/archive/historical/`. |
-| **Pendência real** | Aceite do dono para **Fase 3** (organização: litellm legado, systemd duplo, PROGRESS/PRs stale, docs/REQUIREMENTS, etc.). Merge desta PR só com aprovação. |
-| **Próxima sugerida** | Após OK: Fase 3 organização (sem mover pastas destrutivo sem aceite). Smokes Ollama/OpenRouter no PC Hub seguem abaixo. PR #223 (voice/vision) permanece separado. |
+| **Tarefa desta linha** | Adaptar padrões Taku OS (Feed / skills / plugins / models / harnesses) ao YBY offline-first. |
+| **Branch** | `cursor/yby-agent-feed-extensions-473c` |
+| **Validação local** | `pytest` nos testes novos + `make doctor` / `make lint` / `make test`. |
+| **Entrega** | `src/yby/feed`, `src/yby/extensions`, catálogos `plugins/` `models/` `harnesses/`, skill `system-intent-control`, UI C-FEED (U0), docs em `docs/architecture/yby-agent-feed-and-plugins.md`. |
+| **Pendência real** | Merge do PR; smoke com Mosquitto real no PC Hub (opcional). |
+| **Próxima sugerida** | Ligar ingestão MQTT subscribe `yby/feed/#` ao broker do host; perfis LiteLLM ↔ `models/*.yaml`. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
 ## Checklist de aceite do núcleo (consolidado)
 
-**Base documentada:** `main` @ `97b1184` (pós #225 R0). Itens verificados em ondas anteriores; camadas no [índice do histórico](docs/HISTORY.md#índice-de-camadas-sem-seção-própria).
+**Base documentada:** `main` @ `760d0da` (pós #225 R0, #226 GPU/fail-closed, #223 voice/vision). Itens verificados em ondas anteriores; camadas no [índice do histórico](docs/HISTORY.md#índice-de-camadas-sem-seção-própria).
 
 ### Verificado (sem provedor real)
 

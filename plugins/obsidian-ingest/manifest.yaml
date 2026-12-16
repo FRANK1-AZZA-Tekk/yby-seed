@@ -1,0 +1,17 @@
+kind: plugin
+name: obsidian-ingest
+version: 1.0.0
+description: Ingestão local de notas Obsidian (vault Markdown / pgvector opcional)
+entrypoint: src.yby.obsidian_rag:ObsidianVaultIndexer
+permissions:
+  - fs_read
+  - vault_write
+mqtt_topics: []
+routes_allowed:
+  - /api/v1/cockpit/webhook
+offline_safe: true
+requires_network: false
+tags:
+  - vault
+  - obsidian
+  - local

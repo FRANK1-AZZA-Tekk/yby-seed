@@ -17,6 +17,8 @@ from src.yby.cockpit.api import create_cockpit_router
 from src.yby.cockpit.service import CockpitService
 from src.yby.edge_sync.api import create_edge_sync_router
 from src.yby.edge_sync.worker import EdgeSyncWorker
+from src.yby.feed.api import create_feed_router
+from src.yby.feed.service import FeedService
 from src.yby.rea.mcp_server import ReaPathError, default_firmware_root, resolve_in_root
 from src.yby.rea.schemas import ReaAnalysisEnvelope
 from src.yby.rea.tools import ReaToolError, build_analysis_envelope, diff_firmware_dumps
@@ -54,8 +56,10 @@ def create_mesh_app(
     audio_pipeline: AsyncVoicePipeline | None = None,
     edge_worker: EdgeSyncWorker | None = None,
     cockpit_service: CockpitService | None = None,
+    feed_service: FeedService | None = None,
     expected_token: str | None = None,
     cockpit_token: str | None = None,
+    feed_token: str | None = None,
     ble_bridge: BleGattBridge | None = None,
     rea_enabled: bool = False,
     rea_firmware_root: str | Path | None = None,
@@ -81,6 +85,7 @@ def create_mesh_app(
                 "audio": audio_pipeline is not None,
                 "edge_sync": edge_worker is not None,
                 "cockpit": cockpit_service is not None,
+                "feed": feed_service is not None,
                 "ble_bridge": ble_bridge is not None,
                 "rea": rea_enabled,
             },
@@ -146,6 +151,14 @@ def create_mesh_app(
     if cockpit_service is not None:
         app.include_router(
             create_cockpit_router(cockpit_service, expected_token=cockpit_token)
+        )
+
+    if feed_service is not None:
+        app.include_router(
+            create_feed_router(
+                feed_service,
+                expected_token=feed_token if feed_token is not None else cockpit_token,
+            )
         )
 
     return app

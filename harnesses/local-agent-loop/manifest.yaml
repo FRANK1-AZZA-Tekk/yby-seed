@@ -1,0 +1,15 @@
+kind: harness
+name: local-agent-loop
+version: 1.0.0
+description: Adaptador fino sobre o agent_loop local (P0) sem side effects automáticos
+adapter: src.yby.extensions.harnesses:LocalAgentLoopHarness
+permissions:
+  - fs_read
+mqtt_topics:
+  - yby/feed/#
+routes_allowed:
+  - /api/v1/feed
+offline_safe: true
+tags:
+  - local
+  - agent

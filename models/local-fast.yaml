@@ -1,0 +1,13 @@
+kind: model_profile
+name: local-fast
+version: 1.0.0
+description: Perfil rápido local (Ollama qwen2.5-coder:3b) para triagem e Feed
+backend: ollama
+litellm_model: yby-fast
+latency_class: fast
+sensitivity: private
+offline_safe: true
+max_vram_gb: 4.0
+tags:
+  - ollama
+  - default
