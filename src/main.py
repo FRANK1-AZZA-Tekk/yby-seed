@@ -14,7 +14,7 @@ Comandos:
     listen  - Push-to-talk: grava até Enter → ask → TTS
     hub     - Keepalive do PC Hub (saúde do Ollama)
     run     - Executa comando após a porta de segurança
-    gate    - Decide run/ask/refuse; em ask pede s/n; nunca executa
+    gate    - Classifica run/ask/refuse; imprime a decisão; não pergunta s/n; nunca executa
     route   - Previsão de rota (local/nuvem); não executa o pedido
     note    - Grava nota no vault
     recall  - Busca no vault
