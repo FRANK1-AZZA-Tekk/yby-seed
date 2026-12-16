@@ -4,21 +4,21 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-16 (Agent Feed + extensões plugáveis). **Branch:** `cursor/yby-agent-feed-extensions-473c` (rebase local sobre `main` @ `760d0da`, já com #226/#223).
+**Atualizado:** 2026-12-16. **HEAD:** `main` @ `3ae31ed` (merge #228 Agent Feed + extensões; hardening prévio #223/#226/#225; close() #121 via #221).
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | Adaptar padrões Taku OS (Feed / skills / plugins / models / harnesses) ao YBY offline-first. |
-| **Branch** | `cursor/yby-agent-feed-extensions-473c` |
-| **Validação local** | `pytest` nos testes novos + `make doctor` / `make lint` / `make test`. |
-| **Entrega** | `src/yby/feed`, `src/yby/extensions`, catálogos `plugins/` `models/` `harnesses/`, skill `system-intent-control`, UI C-FEED (U0), docs em `docs/architecture/yby-agent-feed-and-plugins.md`. |
-| **Pendência real** | Merge do PR; smoke com Mosquitto real no PC Hub (opcional). |
-| **Próxima sugerida** | Ligar ingestão MQTT subscribe `yby/feed/#` ao broker do host; perfis LiteLLM ↔ `models/*.yaml`. |
+| **Tarefa desta linha** | Operar a partir de `main` pós-#228 (Feed + `src/yby/extensions` + catálogos). |
+| **Branch** | `main` @ `3ae31ed` |
+| **Validação local** | Medir no SHA atual (`make doctor` / `make lint` / `make test`). |
+| **Entrega em main** | Feed local-first, extensões plugáveis, skill `system-intent-control`, UI C-FEED (U0), hardening voice/vision/GPU fail-closed. |
+| **Pendência real** | **Rodada 2** — projeção MQTT piloto (FeedRing / ponte ações) **ainda não** está em `main` (vive em branch de piloto). |
+| **Próxima sugerida** | Trazer/avaliar a projeção MQTT piloto; smoke Mosquitto no PC Hub; perfis LiteLLM ↔ `models/*.yaml`. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
 ## Checklist de aceite do núcleo (consolidado)
 
-**Base documentada:** `main` @ `760d0da` (pós #225 R0, #226 GPU/fail-closed, #223 voice/vision). Itens verificados em ondas anteriores; camadas no [índice do histórico](docs/HISTORY.md#índice-de-camadas-sem-seção-própria).
+**Base documentada:** `main` @ `3ae31ed` (pós #228 Feed, #225 R0, #226 GPU/fail-closed, #223 voice/vision, #221 fechando #121). Itens verificados em ondas anteriores; camadas no [índice do histórico](docs/HISTORY.md#índice-de-camadas-sem-seção-própria).
 
 ### Verificado (sem provedor real)
 
@@ -26,7 +26,7 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 |------|-----------|
 | Gates | `make check`: doctor + ruff + pytest — medir no SHA atual; inventário de skips em [ROBUSTNESS-SCAN](docs/ROBUSTNESS-SCAN.md#skips-conhecidos-pytest--rs) |
 | CLI offline | `note`/`recall`/`gate`/`run`; `ask` sem Ollama → exit 1 + aviso D12 |
-| Motor / HTTP lifecycle | `close()` em ask/listen/agent; #121/#221 |
+| Motor / HTTP lifecycle | `close()` em ask/listen/agent — **feito** (#121 mesclado via #221) |
 | Nuvem (código) | FinOps S0–S5; `confirm_fn=None` fail-closed; sem failover Ollama→nuvem / OpenRouter→Grok |
 | GPU Hub | `YBY_GPU_PROFILE` default `gtx1650_4gb` (3B; FUSION off) |
 | OpenRouter (config) | `.env.example` + `docs/DEV.md` — **sem** chamada real nesta VM |
