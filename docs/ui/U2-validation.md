@@ -44,7 +44,7 @@ Artefato JSON: `/opt/cursor/artifacts/u2-lighthouse.json`.
 |---|---|
 | `make doctor` | PASS |
 | `make lint` | PASS |
-| `make test` | 1150 passed, 2 skipped |
+| `make test` / `pytest tests -q` | 1444 passed, 5 skipped (2026-12-16 @ `3ae31ed`) |
 
 ## PRIVACY / runtime
 

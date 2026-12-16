@@ -99,7 +99,7 @@ Validação executada na branch de integração `cursor/integration-memory-engin
 
 - **Veredito**: **sem regressão** (`92.3% >= 92.3%`; nenhum exemplo regrediu — permanecem apenas os 2 casos sutis de hardware/alinhamento destinados ao classificador híbrido local).
 - **Ollama offline**: `test_memory_eval_classificador_hibrido_ollama` ficou `SKIPPED` porque o Ollama local (`127.0.0.1:11434`) não está em execução neste ambiente; rode `make test-eval` no PC Hub com `qwen2.5-coder:3b` para validar o caminho híbrido completo.
-- **Gates na árvore combinada**: `make doctor` (`PASS`), `make lint` (`All checks passed!`), `make test` (`1002 passed, 2 skipped`) e `make test-eval` (`4 passed, 1 skipped`).
+- **Gates na árvore combinada** (medir no SHA atual; sessão 2026-12-16 @ `3ae31ed`): `make doctor` / `make lint`; `PYTHONPATH=. .venv/bin/python -m pytest tests -q` → **1444 passed, 5 skipped**. `make test-eval` permanece ambiente-dependente (Ollama).
 
 ## Modos de busca no `recall`
 
