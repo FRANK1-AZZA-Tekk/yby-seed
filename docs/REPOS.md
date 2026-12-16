@@ -54,15 +54,14 @@ YBY (produto/docs)
 | Auditoria / AST / vault | `src/security`, `src/memory`, … | feito (#33) |
 | Execução | `src/actions` | feito (#34) |
 | Memória (vault) | `src/memory` | feito |
-| Guarda AST | `src/security/ast_guard.py` | feito |
 | Voz (STT/TTS) | `src/voice` | feito (#36) |
-| **Plataforma** | `src/platform`, `scripts/install-hub-service.sh` (D9) | **em andamento** — hub systemd, Syncthing (docs), cache/cloud log; nuvem OpenRouter quando roteamento pede (D12); não merge de outros repos |
-| Agentes / RAG / gateway | `src/agents`, `src/rag`, `src/gateway`, … | no disco; **fora** do caminho do `ask` |
+| **Plataforma** | `src/platform`, `scripts/install-hub-service.sh` (D9) | **em andamento** — hub systemd (keepalive Ollama), Syncthing (docs), cache/cloud log; nuvem OpenRouter quando roteamento pede (D12); Watch = contratos W0 apenas |
+| Agentes / RAG / gateway / AST | `src/agents`, `src/rag`, `src/gateway`, `src/security/ast_guard.py`, … | no disco; **fora** do caminho do `ask` |
 
 Caminho ativo hoje:
 
 ```text
-yby.py → engine | safety → actions | memory | voice | platform | security/ast_guard
+yby.py → engine | safety → actions | memory | voice | platform
 ```
 
 ## Neste repositório
@@ -74,8 +73,8 @@ yby.py → engine | safety → actions | memory | voice | platform | security/as
 | `src/actions` | executa shell só depois da porta permitir |
 | `src/memory` | notas Markdown do vault |
 | `src/voice` | STT/TTS opcional (`listen` / `ask --voice`) |
-| `src/platform` | hub keepalive (serviço systemd) |
-| `src/security/ast_guard.py` | bloqueia código gerado perigoso |
+| `src/platform` | hub keepalive Ollama (serviço systemd); não é hub runtime do Watch |
+| `src/security/ast_guard.py` | legado (GovernanceAgent / sandbox); **fora** do `ask` |
 | `tests/` | suíte que o CI roda |
 | `config/safety-allowlist.txt` | allowlist da porta |
 | `litellm_config.yaml` | config LiteLLM **canônica** na raiz (ver [DEV.md](DEV.md)) |

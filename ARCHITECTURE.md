@@ -23,13 +23,14 @@ yby.py → src/main.py (Click)
   └─ hub → src/platform (keepalive Ollama, D9)
 ```
 
-Código gerado (legado/agentes) pode passar por [src/security/ast_guard.py](src/security/ast_guard.py).
+Watch no v1: só **contratos W0** (schemas) + **hub keepalive Ollama** — sem ponte runtime Watch no caminho do `ask` (W1–W3 futura; ver [docs/REPOS.md](docs/REPOS.md), [docs/WATCH_CONTRACTS.md](docs/WATCH_CONTRACTS.md)).
 
 ## Módulos no disco, fora do v1
 
 | Área | Pasta | Nota |
 |---|---|---|
 | Agentes / planejamento antigo | `src/agents/`, `src/core/` | Não chamados pelo `ask` |
+| Guarda AST (legado) | `src/security/ast_guard.py` | Só GovernanceAgent / SandboxExecutor — **fora** do `ask`/`run`/`agent` |
 | RAG / vetores | `src/rag/` | Qdrant opcional ([docker-compose.yml](docker-compose.yml)) |
 | Gateway HTTP/MQTT | `src/gateway/` | Loopback + `GATEWAY_TOKEN` se usado |
 | Skills | `skills/` | Dry-run D6 — fase 3+ no [ROADMAP.md](ROADMAP.md) |
