@@ -73,7 +73,7 @@ def test_fusion_force_enable_on_gtx1650() -> None:
 def test_fusion_config_invalid_max_new_tokens_not_int() -> None:
     """A3: FUSION_MAX_NEW_TOKENS inválido → ValueError clara."""
     with pytest.raises(ValueError, match="FUSION_MAX_NEW_TOKENS deve ser um inteiro válido"):
-        FusionConfig.from_env({"FUSION_MAX_NEW_TOKENS": "abc"})
+        FusionConfig.from_env({**_FUSION_OK, "FUSION_MAX_NEW_TOKENS": "abc"})
 
 
 class _FakeProcessor:
