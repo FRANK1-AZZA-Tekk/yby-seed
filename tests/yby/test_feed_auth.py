@@ -115,3 +115,30 @@ def test_reads_require_token_without_allow_open(tmp_path: Path) -> None:
     assert listed.status_code == 401
     listed_ok = client.get("/api/v1/feed", headers=AUTH)
     assert listed_ok.status_code == 200
+
+
+def test_system_intent_requires_approval_false_returns_422(tmp_path: Path) -> None:
+    intent = SystemIntentController(initial={"offline_strict": False})
+    feed = FeedService(
+        store=FeedStore(tmp_path / "feed-422.sqlite3"),
+        mqtt_bus=InMemoryMqttBus(),
+        intent=intent,
+    )
+    client = TestClient(create_mesh_app(feed_service=feed, feed_token=FEED_TOKEN))
+    res = client.post(
+        "/api/v1/feed",
+        headers=AUTH,
+        json={
+            "source_node": "pc-hub",
+            "category": "agent_suggestion",
+            "summary": "bypass",
+            "status": "awaiting_approval",
+            "action_payload": {
+                "action": "system_intent",
+                "requires_approval": False,
+                "params": {"key": "offline_strict", "value": True},
+            },
+        },
+    )
+    assert res.status_code == 422
+    assert intent.get("offline_strict") is False

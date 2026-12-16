@@ -17,6 +17,10 @@ from src.yby.feed.store import FeedStore
 FEED_MQTT_PREFIX = "yby/feed"
 ActionHandler = Callable[[FeedItem], Awaitable[dict[str, Any]]]
 
+# Decisão do servidor — cliente NÃO controla requires_approval.
+# system_intent nunca entra aqui (HITL sempre obrigatório).
+ACTIONS_WITHOUT_APPROVAL: frozenset[str] = frozenset({"noop"})
+
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
@@ -27,6 +31,28 @@ class FeedServiceError(RuntimeError):
         super().__init__(detail)
         self.detail = detail
         self.status_code = status_code
+
+
+def _action_name(payload: dict[str, Any]) -> str:
+    return str(payload.get("action") or "noop")
+
+
+def _validate_client_approval_flags(payload: dict[str, Any]) -> None:
+    """Rejeita tentativa do cliente de dispensar HITL em system_intent."""
+
+    action = _action_name(payload)
+    if action != "system_intent":
+        return
+    if "requires_approval" in payload and payload.get("requires_approval") is False:
+        raise FeedServiceError(
+            "system_intent exige aprovação humana; requires_approval=false rejeitado",
+            status_code=422,
+        )
+
+
+def _server_requires_approval(payload: dict[str, Any]) -> bool:
+    action = _action_name(payload)
+    return action not in ACTIONS_WITHOUT_APPROVAL
 
 
 class FeedService:
@@ -87,11 +113,13 @@ class FeedService:
         await self.mqtt_bus.publish(topic, json.dumps(payload, ensure_ascii=False), qos=1)
 
     async def create_item(self, body: FeedItemCreate) -> FeedItem:
+        payload = dict(body.action_payload or {})
+        _validate_client_approval_flags(payload)
         item = FeedItem(
             source_node=body.source_node,
             category=body.category,
             summary=body.summary,
-            action_payload=body.action_payload,
+            action_payload=payload,
             status=body.status,
             topic=body.topic,
             timestamp=_utc_now(),
@@ -152,8 +180,8 @@ class FeedService:
         assert running is not None
         await self._broadcast(running)
         try:
-            requires = bool(running.action_payload.get("requires_approval", True))
-            if requires:
+            _validate_client_approval_flags(running.action_payload)
+            if _server_requires_approval(running.action_payload):
                 # Preparação apenas — side effects ficam para approve (HITL).
                 result = {
                     "ok": True,
@@ -190,15 +218,32 @@ class FeedService:
             raise FeedServiceError(
                 f"item não está aguardando aprovação (status={item.status})"
             )
-        result = await self._execute_action(item)
-        updated = await self.store.update(
+        # Marca approved antes de executar para bloquear approve duplicado concorrente.
+        claimed = await self.store.update(
             item_id,
             status="approved",
-            result={**item.result, **result, "approved_at": _utc_now().isoformat()},
+            result={**item.result, "approve_claimed_at": _utc_now().isoformat()},
         )
-        assert updated is not None
-        # Marca done após apply bem-sucedido.
-        done = await self.store.update(item_id, status="done", result=updated.result)
+        assert claimed is not None
+        try:
+            result = await self._execute_action(claimed)
+        except Exception:
+            # Devolve a awaiting_approval se a execução falhar antes do done.
+            await self.store.update(
+                item_id,
+                status="awaiting_approval",
+                result={**claimed.result, "approve_error": True},
+            )
+            raise
+        done = await self.store.update(
+            item_id,
+            status="done",
+            result={
+                **claimed.result,
+                **result,
+                "approved_at": _utc_now().isoformat(),
+            },
+        )
         assert done is not None
         await self._publish_mqtt(done)
         await self._broadcast(done)

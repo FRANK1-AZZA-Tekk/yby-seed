@@ -161,3 +161,89 @@ def test_feed_http_api_list_approve_dismiss(tmp_path: Path) -> None:
     dismissed = client.post(f"/api/v1/feed/{other_id}/dismiss", headers=headers)
     assert dismissed.status_code == 200
     assert dismissed.json()["item"]["status"] == "dismissed"
+
+
+@pytest.mark.asyncio
+async def test_system_intent_rejects_requires_approval_false(tmp_path: Path) -> None:
+    intent = SystemIntentController(initial={"offline_strict": False})
+    service = FeedService(
+        store=FeedStore(tmp_path / "feed-hitl.sqlite3"),
+        mqtt_bus=InMemoryMqttBus(),
+        intent=intent,
+    )
+    await service.ensure_ready()
+    with pytest.raises(Exception) as excinfo:
+        await service.create_item(
+            FeedItemCreate(
+                source_node="pc-hub",
+                category="agent_suggestion",
+                summary="tentativa de bypass",
+                status="awaiting_approval",
+                action_payload={
+                    "action": "system_intent",
+                    "requires_approval": False,
+                    "params": {"key": "offline_strict", "value": True},
+                },
+            )
+        )
+    err = excinfo.value
+    assert getattr(err, "status_code", 422) == 422
+    assert intent.get("offline_strict") is False
+
+
+@pytest.mark.asyncio
+async def test_noop_auto_executes_without_approval(tmp_path: Path) -> None:
+    service = FeedService(
+        store=FeedStore(tmp_path / "feed-noop.sqlite3"),
+        mqtt_bus=InMemoryMqttBus(),
+    )
+    await service.ensure_ready()
+    item = await service.create_item(
+        FeedItemCreate(
+            source_node="pc-hub",
+            category="background_task",
+            summary="noop auto",
+            status="pending",
+            action_payload={"action": "noop"},
+        )
+    )
+    for _ in range(40):
+        current = await service.get_item(item.id)
+        if current.status == "done":
+            assert current.result.get("action") == "noop"
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError("noop não concluiu sem approve")
+
+
+@pytest.mark.asyncio
+async def test_duplicate_approve_does_not_run_handler_twice(tmp_path: Path) -> None:
+    calls: list[str] = []
+
+    async def counting_handler(item: object) -> dict[str, object]:
+        calls.append(getattr(item, "id", ""))
+        return {"ok": True, "action": "counted"}
+
+    intent = SystemIntentController(initial={"feed_verbosity": "normal"})
+    service = FeedService(
+        store=FeedStore(tmp_path / "feed-dup.sqlite3"),
+        mqtt_bus=InMemoryMqttBus(),
+        intent=intent,
+        action_handlers={"counted": counting_handler},
+    )
+    await service.ensure_ready()
+    item = await service.create_item(
+        FeedItemCreate(
+            source_node="pc-hub",
+            category="agent_suggestion",
+            summary="count once",
+            status="awaiting_approval",
+            action_payload={"action": "counted"},
+        )
+    )
+    first = await service.approve(item.id)
+    assert first.status == "done"
+    assert calls == [item.id]
+    with pytest.raises(Exception):
+        await service.approve(item.id)
+    assert calls == [item.id]
