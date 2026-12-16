@@ -17,6 +17,8 @@ from src.yby.cockpit.api import create_cockpit_router
 from src.yby.cockpit.service import CockpitService
 from src.yby.edge_sync.api import create_edge_sync_router
 from src.yby.edge_sync.worker import EdgeSyncWorker
+from src.yby.feed.api import create_feed_router
+from src.yby.feed.service import FeedHub
 from src.yby.rea.mcp_server import ReaPathError, default_firmware_root, resolve_in_root
 from src.yby.rea.schemas import ReaAnalysisEnvelope
 from src.yby.rea.tools import ReaToolError, build_analysis_envelope, diff_firmware_dumps
@@ -57,6 +59,8 @@ def create_mesh_app(
     expected_token: str | None = None,
     cockpit_token: str | None = None,
     ble_bridge: BleGattBridge | None = None,
+    feed_hub: FeedHub | None = None,
+    feed_token: str | None = None,
     rea_enabled: bool = False,
     rea_firmware_root: str | Path | None = None,
 ) -> FastAPI:
@@ -82,6 +86,7 @@ def create_mesh_app(
                 "edge_sync": edge_worker is not None,
                 "cockpit": cockpit_service is not None,
                 "ble_bridge": ble_bridge is not None,
+                "feed": feed_hub is not None,
                 "rea": rea_enabled,
             },
             "audio_state": audio_pipeline.state if audio_pipeline is not None else "disabled",
@@ -147,5 +152,8 @@ def create_mesh_app(
         app.include_router(
             create_cockpit_router(cockpit_service, expected_token=cockpit_token)
         )
+
+    if feed_hub is not None:
+        app.include_router(create_feed_router(feed_hub, expected_token=feed_token))
 
     return app

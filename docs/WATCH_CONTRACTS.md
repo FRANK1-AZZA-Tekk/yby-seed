@@ -88,7 +88,30 @@ Sempre `sensitivity="private"`. MVP: `transcript` preenchido, `audio_b64=null`.
 
 ---
 
-## 5. Fora de escopo (W0)
+## 5. YBY Agent Feed (hub → wearable / deck)
+
+SoT de payload no seed. A tela LVGL (T-Watch S3 Plus e CyberTupã / YBYdeck) **não** mora aqui (D16): o device só assina e publica MQTT no Mosquitto local.
+
+| Tópico | Direção | Payload |
+|---|---|---|
+| `yby/feed/nodes/{node_id}/cards` | Hub → nó | `FeedCard` compacto, ≤ 512 bytes |
+| `yby/feed/broadcast` | Hub → todos | o mesmo `FeedCard` |
+| `yby/feed/nodes/{node_id}/actions` | Nó → hub | `{"id","decision","node"}` |
+| `yby/telemetry/{node_id}` | Nó → hub | `{"online":true}` |
+
+`node_id` estável: `twatch-s3` (LILYGO T-Watch S3 Plus) e `ybydeck` (CyberTupã / YBYdeck). O deck lista presença de `pc-hub`, `xiaomi-12`, `twatch-s3`, `yby-glass`.
+
+Regras que o firmware reproduz (testadas em `tests/yby/test_feed.py`):
+
+- Fila circular de **5** cards; o sexto expulsa o mais antigo. Um card por vez no relógio (swipe). No deck, até **4** recentes à esquerda e o detalhe à direita; o encoder gira a seleção e um clique envia `approve`.
+- `cat` `alert` ou `suggestion` pede um pulso curto no DRV2605. `info` não vibra.
+- Reconexão MQTT: `mqtt_backoff_ms` (1 s, 2 s, 4 s… teto 30 s). A função só devolve o atraso; não bloqueia.
+- Ponto de status no topo: online / offline. Sem animação.
+- Botões no tema U0 (`YBY_HEX_*`): APROVAR é texto preto sobre branco; DISPENSAR é cinza `#8A8F98`. Sem `#00FF66`.
+
+Publicação local: `POST /api/v1/feed/cards` no hub (loopback). O nó não chama HTTP.
+
+## 6. Fora de escopo (W0)
 
 - Implementação de `TWatchBridge`, CLI USB, HIL QA (W1–W3).
 - Qualquer código C/C++/PlatformIO/ESP-IDF neste repo.
