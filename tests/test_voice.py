@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from src.engine.hybrid import EngineReply
@@ -186,6 +187,35 @@ def test_transcribe_arquivo_ausente(monkeypatch) -> None:
         raise AssertionError("deveria falhar")
     except SttError as exc:
         assert "não encontrado" in str(exc)
+
+
+def test_transcribe_timeout_levanta_stt_error(monkeypatch, tmp_path: Path) -> None:
+    """A7: carga/transcrição além do teto → SttError clara."""
+    import sys
+    import time
+    import types
+
+    import src.voice.stt as stt_mod
+
+    wav = tmp_path / "sample.wav"
+    wav.write_bytes(b"RIFF")
+
+    fake = types.ModuleType("faster_whisper")
+
+    class _Slow:
+        def __init__(self, *a, **k):
+            time.sleep(0.2)
+
+        def transcribe(self, *a, **k):
+            return iter([]), None
+
+    fake.WhisperModel = _Slow
+    monkeypatch.setitem(sys.modules, "faster_whisper", fake)
+    monkeypatch.setattr(stt_mod, "check_stt", lambda: (True, "ok"))
+    monkeypatch.setattr(stt_mod, "STT_TIMEOUT_SECONDS", 0.05)
+
+    with pytest.raises(SttError, match="tempo limite"):
+        transcribe(wav, _cfg())
 
 
 def test_check_tts_sem_binario(monkeypatch) -> None:

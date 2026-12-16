@@ -117,12 +117,31 @@ def record_until_enter(
     except Exception as exc:  # noqa: BLE001
         raise MicError(f"Não deu para criar o stream: {exc}") from exc
 
+    input_errors: list[BaseException] = []
     try:
         with stream:
             deadline = time.monotonic() + config.max_seconds
             say("Gravando… Enter para parar; o limite encerra automaticamente.")
             if input_fn is not None and not done.is_set():
-                input_fn("")
+                # Hook legado em thread: a main respeita deadline/budget sem
+                # ficar presa indefinidamente em readline()/input_fn.
+                def _wait_input() -> None:
+                    try:
+                        input_fn("")
+                    except BaseException as exc:  # noqa: BLE001
+                        input_errors.append(exc)
+                    finally:
+                        done.set()
+
+                waiter = threading.Thread(target=_wait_input, daemon=True)
+                waiter.start()
+                while not done.is_set():
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        break
+                    done.wait(timeout=min(0.05, remaining))
+                    if not stream.active and not done.is_set():
+                        raise MicError("Stream de entrada interrompido durante a gravação.")
             elif input_fn is None:
                 while not done.is_set():
                     remaining = deadline - time.monotonic()
@@ -143,6 +162,11 @@ def record_until_enter(
             if not pending_error:
                 raise MicError(f"Não deu para liberar o stream: {exc}") from exc
 
+    if input_errors:
+        exc = input_errors[0]
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise exc
+        raise MicError(f"Falha durante a captura: {exc}") from exc
     if errors:
         raise MicError(f"Falha no callback de áudio: {errors[0]}")
     for notice in notices:

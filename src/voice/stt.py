@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeoutError
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -9,6 +11,8 @@ from src.voice.config import VoiceConfig
 
 # Heurística conservadora: logprob médio muito baixo ⇒ ambíguo (assist --voice).
 _AMBIGUOUS_LOGPROB = -1.2
+# Teto para carga do modelo + transcrição (A7).
+STT_TIMEOUT_SECONDS = 120.0
 
 
 class SttError(RuntimeError):
@@ -53,12 +57,8 @@ def is_ambiguous_transcript(text: str, avg_logprob: float | None = None) -> bool
     return False
 
 
-def transcribe_detailed(audio_path: Path, config: VoiceConfig) -> TranscriptResult:
-    """Transcreve com média de logprob (quando o backend expõe)."""
-
-    ok, message = check_stt()
-    if not ok:
-        raise SttError(message)
+def _transcribe_detailed_unlocked(audio_path: Path, config: VoiceConfig) -> TranscriptResult:
+    """Carga Whisper + transcrição (sem teto de tempo)."""
 
     from faster_whisper import WhisperModel
 
@@ -82,6 +82,8 @@ def transcribe_detailed(audio_path: Path, config: VoiceConfig) -> TranscriptResu
             if isinstance(avg, (int, float)):
                 logprobs.append(float(avg))
         text = " ".join(parts)
+    except SttError:
+        raise
     except Exception as exc:  # noqa: BLE001 — superfície clara para o CLI
         raise SttError(f"Transcrição falhou: {exc}") from exc
 
@@ -89,6 +91,23 @@ def transcribe_detailed(audio_path: Path, config: VoiceConfig) -> TranscriptResu
         raise SttError("Não deu para entender o áudio. Tente de novo.")
     avg = sum(logprobs) / len(logprobs) if logprobs else None
     return TranscriptResult(text=text.strip(), avg_logprob=avg)
+
+
+def transcribe_detailed(audio_path: Path, config: VoiceConfig) -> TranscriptResult:
+    """Transcreve com média de logprob (quando o backend expõe)."""
+
+    ok, message = check_stt()
+    if not ok:
+        raise SttError(message)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(_transcribe_detailed_unlocked, audio_path, config)
+        try:
+            return future.result(timeout=STT_TIMEOUT_SECONDS)
+        except FuturesTimeoutError as exc:
+            raise SttError(
+                f"Transcrição excedeu o tempo limite de {int(STT_TIMEOUT_SECONDS)} segundos."
+            ) from exc
 
 
 def transcribe(audio_path: Path, config: VoiceConfig) -> str:
