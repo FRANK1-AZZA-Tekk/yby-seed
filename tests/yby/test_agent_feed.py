@@ -109,7 +109,9 @@ def test_feed_http_api_list_approve_dismiss(tmp_path: Path) -> None:
         mqtt_bus=bus,
         intent=intent,
     )
-    app = create_mesh_app(feed_service=feed, feed_token="")
+    token = "feed-http-test-token"
+    headers = {"Authorization": f"Bearer {token}"}
+    app = create_mesh_app(feed_service=feed, feed_token=token)
     client = TestClient(app)
 
     health = client.get("/health")
@@ -118,6 +120,7 @@ def test_feed_http_api_list_approve_dismiss(tmp_path: Path) -> None:
 
     created = client.post(
         "/api/v1/feed/events",
+        headers=headers,
         json={
             "source_node": "twatch-s3",
             "category": "alert",
@@ -132,17 +135,20 @@ def test_feed_http_api_list_approve_dismiss(tmp_path: Path) -> None:
     assert created.status_code == 201
     item_id = created.json()["id"]
 
-    listed = client.get("/api/v1/feed")
+    listed = client.get("/api/v1/feed", headers=headers)
     assert listed.status_code == 200
     assert listed.json()["total"] >= 1
 
-    approved = client.post(f"/api/v1/feed/{item_id}/approve", json={})
+    approved = client.post(
+        f"/api/v1/feed/{item_id}/approve", json={}, headers=headers
+    )
     assert approved.status_code == 200
     assert approved.json()["item"]["status"] == "done"
     assert intent.get("model_profile") == "local-code"
 
     other = client.post(
         "/api/v1/feed",
+        headers=headers,
         json={
             "source_node": "yby-glass",
             "category": "telemetry",
@@ -152,6 +158,6 @@ def test_feed_http_api_list_approve_dismiss(tmp_path: Path) -> None:
         },
     )
     other_id = other.json()["id"]
-    dismissed = client.post(f"/api/v1/feed/{other_id}/dismiss")
+    dismissed = client.post(f"/api/v1/feed/{other_id}/dismiss", headers=headers)
     assert dismissed.status_code == 200
     assert dismissed.json()["item"]["status"] == "dismissed"

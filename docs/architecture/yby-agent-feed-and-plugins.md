@@ -50,6 +50,14 @@ Montado em `create_mesh_app(..., feed_service=...)`:
 | `POST` | `/api/v1/feed/{id}/revert` | undo (system_intent) |
 | `GET` | `/api/v1/feed/stream/sse` | SSE local tempo-real |
 
+### Autenticação (fail-closed)
+
+- Token: `YBY_FEED_TOKEN` (preferido) ou `YBY_COCKPIT_TOKEN`. Resolução em `_resolve_feed_token`.
+- **Mutações** (`POST` create/events/approve/dismiss/revert): sem token configurado → **503**; token inválido → **401**. Nunca liberam abertas.
+- **Leituras** (`GET` lista/detalhe/SSE): exigem token, salvo escape de desenvolvimento.
+- Escape: `YBY_FEED_ALLOW_OPEN=1` **e** peer loopback (`127.0.0.1` / `::1`). Fora de loopback a flag é ignorada. Default: off.
+- Condição documentada: leituras abertas só fazem sentido se o hub escuta apenas em loopback; em LAN/WAN configure token.
+
 ### Card vivo
 
 Campos: `timestamp`, `source_node`, `category` (`telemetry` \| `agent_suggestion` \| `background_task` \| `alert`), `summary`, `action_payload`, `status`.
