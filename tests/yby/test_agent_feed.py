@@ -247,3 +247,51 @@ async def test_duplicate_approve_does_not_run_handler_twice(tmp_path: Path) -> N
     with pytest.raises(Exception):
         await service.approve(item.id)
     assert calls == [item.id]
+
+
+@pytest.mark.asyncio
+async def test_revert_one_item_does_not_undo_another(tmp_path: Path) -> None:
+    intent = SystemIntentController(
+        initial={"offline_strict": False, "model_profile": "local-fast"}
+    )
+    service = FeedService(
+        store=FeedStore(tmp_path / "feed-revert-pair.sqlite3"),
+        mqtt_bus=InMemoryMqttBus(),
+        intent=intent,
+    )
+    await service.ensure_ready()
+
+    first = await service.create_item(
+        FeedItemCreate(
+            source_node="pc-hub",
+            category="agent_suggestion",
+            summary="ligar offline",
+            status="awaiting_approval",
+            action_payload={
+                "action": "system_intent",
+                "params": {"key": "offline_strict", "value": True},
+            },
+        )
+    )
+    second = await service.create_item(
+        FeedItemCreate(
+            source_node="pc-hub",
+            category="agent_suggestion",
+            summary="trocar perfil",
+            status="awaiting_approval",
+            action_payload={
+                "action": "system_intent",
+                "params": {"key": "model_profile", "value": "local-code"},
+            },
+        )
+    )
+    await service.approve(first.id)
+    await service.approve(second.id)
+    assert intent.get("offline_strict") is True
+    assert intent.get("model_profile") == "local-code"
+
+    reverted = await service.revert(first.id)
+    assert reverted.status == "reverted"
+    assert intent.get("offline_strict") is False
+    # Segunda mudança permanece — não usa undo_last global.
+    assert intent.get("model_profile") == "local-code"

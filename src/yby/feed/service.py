@@ -264,14 +264,31 @@ class FeedService:
         return updated
 
     async def revert(self, item_id: str) -> FeedItem:
-        """Reverte a última alteração de system_intent associada ao card."""
+        """Restaura apenas a mudança deste item via old_value no result.
+
+        Não usa a pilha global undo_last() — evita desfazer outro card.
+        """
 
         item = await self.get_item(item_id)
         action = str(item.action_payload.get("action") or "")
         if action != "system_intent":
             raise FeedServiceError("somente ações system_intent são reversíveis aqui")
+        if item.status == "reverted":
+            raise FeedServiceError("item já revertido")
+        snapshot = item.result if isinstance(item.result, dict) else {}
+        key = snapshot.get("key")
+        if "old_value" not in snapshot or not isinstance(key, str):
+            raise FeedServiceError(
+                "item sem snapshot old_value para revert por card",
+                status_code=409,
+            )
+        old_value = snapshot.get("old_value")
         try:
-            change = self.intent.undo_last()
+            change = self.intent.apply(
+                key,  # type: ignore[arg-type]
+                old_value,
+                reason=f"revert:{item_id}",
+            )
         except IntentControlError as exc:
             raise FeedServiceError(str(exc)) from exc
         updated = await self.store.update(
@@ -284,6 +301,7 @@ class FeedService:
                     "old_value": change.old_value,
                     "new_value": change.new_value,
                     "timestamp": change.timestamp,
+                    "item_id": item_id,
                 },
             },
         )
@@ -308,14 +326,11 @@ class FeedService:
             raise FeedServiceError("params de system_intent inválidos")
         key = params.get("key")
         if key == "undo":
-            change = self.intent.undo_last()
-            return {
-                "ok": True,
-                "action": "undo",
-                "key": change.key,
-                "old_value": change.old_value,
-                "new_value": change.new_value,
-            }
+            # Bypass da pilha global não é permitido via Feed (use POST .../revert).
+            raise FeedServiceError(
+                "params.key=undo rejeitado; use POST /api/v1/feed/{id}/revert",
+                status_code=422,
+            )
         if not isinstance(key, str):
             raise FeedServiceError("system_intent exige params.key")
         value = params.get("value")

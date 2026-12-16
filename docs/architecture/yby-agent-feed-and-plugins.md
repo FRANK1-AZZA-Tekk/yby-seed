@@ -70,7 +70,10 @@ Categoria `background_task` dispara `asyncio.create_task` no hub. O worker execu
 
 Skill nativa: `skills/system-intent-control/`.
 
-Runtime: `SystemIntentController` — chaves allowlisted (`offline_strict`, `model_profile`, `feed_verbosity`, `mqtt_node_state`) com histórico e `undo`.
+Runtime: `SystemIntentController` — chaves allowlisted (`offline_strict`, `model_profile`, `feed_verbosity`, `mqtt_node_state`).
+
+- HITL: `system_intent` **sempre** exige approve; `requires_approval: false` no payload → **422**. Só ações na allowlist do servidor (`noop`) dispensam aprovação.
+- `POST .../revert` restaura o `old_value` **daquele item** (snapshot no `result`), não a pilha global `undo_last()`.
 
 ## Cockpit UI
 
