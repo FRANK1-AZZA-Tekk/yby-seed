@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from src.gateway.auth import check_token
 from src.vision.fusion.client import FusionClient
-from src.vision.fusion.config import FusionConfig
+from src.vision.fusion.config import FusionConfig, FusionDisabledError
 
 logger = logging.getLogger(__name__)
 
@@ -100,15 +100,32 @@ def create_app(
     api_token: str | None = None,
 ) -> FastAPI:
     """Factory FastAPI para testes e produção."""
-    fusion_client = client or FusionClient(FusionConfig.from_env(), eager_load=False)
+    disabled_reason: str | None = None
+    fusion_client: FusionClient | None
+    if client is not None:
+        fusion_client = client
+    else:
+        try:
+            fusion_client = FusionClient(FusionConfig.from_env(), eager_load=False)
+        except FusionDisabledError as exc:
+            fusion_client = None
+            disabled_reason = str(exc)
+            logger.warning("%s", disabled_reason)
     app = FastAPI(title="YBY FUSION Vision", version="0.1.0")
 
     @app.get("/health")
     async def health() -> dict[str, str]:
+        if disabled_reason:
+            return {"status": "disabled", "detail": disabled_reason}
         return {"status": "ok"}
 
     @app.post("/v1/chat/completions")
     async def chat_completions(request: Request) -> JSONResponse:
+        if fusion_client is None:
+            raise HTTPException(
+                status_code=503,
+                detail=disabled_reason or "FUSION desabilitado neste perfil de GPU.",
+            )
         _require_fusion_auth(request, api_token)
         temp_path: Path | None = None
         try:
@@ -197,6 +214,11 @@ app = create_app()
 
 def main() -> None:
     import uvicorn
+
+    try:
+        FusionConfig.from_env()
+    except FusionDisabledError as exc:
+        raise SystemExit(str(exc)) from exc
 
     host = os.environ.get("FUSION_SERVER_HOST", "127.0.0.1")
     port = int(os.environ.get("FUSION_SERVER_PORT", "8100"))

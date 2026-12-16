@@ -4,31 +4,32 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-08 (onda R0 — verdade documental). **HEAD de referência:** `main` @ `a42d03c`.
+**Atualizado:** 2026-12-11 (Fase 2 auditoria — P0/P1). **HEAD de referência:** branch `chore/audit-fix-organize` (base `main` @ `97b1184`).
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | R0: alinhar docs à realidade do código (D8 auto-note, vault sem injeção no `ask`, Watch W0, skips, Fase P = VALIDADO_REPO). |
-| **Branch** | `cursor/r0-verdade-documental-6366` |
-| **Validação local** | Grep de frases proibidas + diff exclusivo de documentação (sem mudança de runtime). |
-| **Entrega anterior** | #121 entrou em `main` via [#221](https://github.com/FRANK1-AZZA-Tekk/yby-seed/pull/221) (`a42d03c`). |
-| **Pendência real** | Docs R0 em PR; Fase P no Hub físico ainda pendente (ver [PHASE-P-CHECKLIST](docs/PHASE-P-CHECKLIST.md)). |
-| **Próxima sugerida** | Após merge R0: backlog docs/stubs ou R6–R12 com aceite por item; smokes Ollama/OpenRouter no PC Hub. |
+| **Tarefa desta linha** | Fase 2: perfil GPU seguro (`YBY_GPU_PROFILE=gtx1650_4gb`), HybridEngine fail-closed, links `PLANEJAMENTO-CUSTOS-IA`. |
+| **Branch** | `chore/audit-fix-organize` |
+| **Validação local** | `make doctor` / `make lint` / `make test` nesta branch (ver PR). |
+| **Resolvido nesta fase** | Default malha/LiteLLM 3B no perfil 1650; FUSION off por padrão; `confirm_fn=None` não auto-aprova nuvem; links mortos de custos apontam para `docs/archive/historical/`. |
+| **Pendência real** | Aceite do dono para **Fase 3** (organização: litellm legado, systemd duplo, PROGRESS/PRs stale, docs/REQUIREMENTS, etc.). Merge desta PR só com aprovação. |
+| **Próxima sugerida** | Após OK: Fase 3 organização (sem mover pastas destrutivo sem aceite). Smokes Ollama/OpenRouter no PC Hub seguem abaixo. PR #223 (voice/vision) permanece separado. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
 ## Checklist de aceite do núcleo (consolidado)
 
-**Base documentada:** `main` @ `a42d03c` (PR #221; #121 close() CLI). Itens verificados introduzidos em #123–#127; camadas posteriores no [índice do histórico](docs/HISTORY.md#índice-de-camadas-sem-seção-própria).
+**Base documentada:** `main` @ `97b1184` (pós #225 R0). Itens verificados em ondas anteriores; camadas no [índice do histórico](docs/HISTORY.md#índice-de-camadas-sem-seção-própria).
 
 ### Verificado (sem provedor real)
 
 | Item | Evidência |
 |------|-----------|
-| Gates | `make check`: doctor + ruff + pytest — **não congelar** contagem de passed/skipped; medir no SHA atual (`make test` / `pytest -rs`) antes de afirmar estado; inventário de skips em [ROBUSTNESS-SCAN](docs/ROBUSTNESS-SCAN.md#skips-conhecidos-pytest--rs) |
-| CLI offline | `note`/`recall`/`gate`/`run`; `ask` sem Ollama → exit 1 + aviso D12 (não é aceite Ollama) |
-| Motor / HTTP lifecycle | `yby ask` → `HybridEngine.close()` (#125); `yby agent --local` → `OllamaProvider.close()` (#126) |
-| Nuvem (código) | `max_tokens` no POST + env `YBY_CLOUD_MAX_OUTPUT_TOKENS` (padrão 512, #127); cache cloud inclui o limite na chave |
-| OpenRouter (config) | Template `.env.example` + secção em `docs/DEV.md` — **sem** chamada real neste repositório/VM |
+| Gates | `make check`: doctor + ruff + pytest — medir no SHA atual; inventário de skips em [ROBUSTNESS-SCAN](docs/ROBUSTNESS-SCAN.md#skips-conhecidos-pytest--rs) |
+| CLI offline | `note`/`recall`/`gate`/`run`; `ask` sem Ollama → exit 1 + aviso D12 |
+| Motor / HTTP lifecycle | `close()` em ask/listen/agent; #121/#221 |
+| Nuvem (código) | FinOps S0–S5; `confirm_fn=None` fail-closed; sem failover Ollama→nuvem / OpenRouter→Grok |
+| GPU Hub | `YBY_GPU_PROFILE` default `gtx1650_4gb` (3B; FUSION off) |
+| OpenRouter (config) | `.env.example` + `docs/DEV.md` — **sem** chamada real nesta VM |
 | Núcleo **não** fechado | Dois smokes no PC abaixo |
 
 ### Pendente — smoke 1: Ollama (PC)

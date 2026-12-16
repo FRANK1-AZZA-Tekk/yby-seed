@@ -136,6 +136,7 @@ def test_fusion_server_sanitizes_errors_and_enforces_timeout() -> None:
 
 
 def test_fusion_main_refuses_non_loopback_without_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("YBY_GPU_PROFILE", "rtx3060_12gb")
     monkeypatch.setenv("FUSION_SERVER_HOST", "0.0.0.0")
     monkeypatch.delenv("FUSION_API_TOKEN", raising=False)
     monkeypatch.delenv("GATEWAY_TOKEN", raising=False)

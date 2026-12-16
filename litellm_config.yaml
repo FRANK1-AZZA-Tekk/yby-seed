@@ -1,8 +1,9 @@
 # =============================================================================
 # YBY SEED — Configuração LiteLLM (Malha de 4 Nós — D3/D4/D12/D15)
-# Roteamento em cascata: local rápido -> 7B híbrido -> nuvem sob demanda -> mobile failover
+# Defaults alinhados a YBY_GPU_PROFILE=gtx1650_4gb (3B seguro na GTX 1650 4 GB).
+# Em GPU ≥12 GB: YBY_GPU_PROFILE=rtx3060_12gb e/ou sobrescreva yby-code para 7B.
 # Regra inviolável: rotas locais/privadas NUNCA escalam para nuvem.
-# Documentação: docs/PLANEJAMENTO-CUSTOS-IA.md e DECISIONS.md (D15)
+# Documentação: docs/archive/historical/PLANEJAMENTO-CUSTOS-IA.md e DECISIONS.md (D15)
 # =============================================================================
 
 model_list:
@@ -19,11 +20,11 @@ model_list:
       model: ollama/qwen2.5-coder:3b
       api_base: os.environ/OLLAMA_API_BASE
 
-  # --- Nível 2 (yby-code): 7B híbrido GPU+RAM no PC Hub (16 GB DDR4) ---
-  # Geração de micro-apps YBY Fórum, síntese RAG (pgvector) e tools Hermes.
+  # --- Nível 2 (yby-code): default seguro = 3B (gtx1650_4gb) ---
+  # Em rtx3060_12gb: troque para ollama/qwen2.5-coder:7b (ou YBY_CODE_MODEL no router).
   - model_name: yby-code
     litellm_params:
-      model: ollama/qwen2.5-coder:7b
+      model: ollama/qwen2.5-coder:3b
       api_base: os.environ/OLLAMA_API_BASE
 
   # --- Nível 3 (yby-cloud-frontier): Nuvem sob demanda (SOMENTE não-privado) ---

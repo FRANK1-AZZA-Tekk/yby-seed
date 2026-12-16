@@ -105,6 +105,13 @@ class FakeCloud:
         return CloudCompletion(text=self.text)
 
 
+def _approve_cloud(**kwargs):
+    """Aprovação explícita de nuvem (fail-closed: confirm_fn=None não auto-aprova)."""
+    kwargs.setdefault("confirm_fn", lambda _msg: True)
+    kwargs.setdefault("has_tty_fn", lambda: True)
+    return kwargs
+
+
 def _route(
     prompt: str,
     *,
@@ -357,7 +364,9 @@ def test_heavy_sem_chave_e_sem_ollama() -> None:
 def test_heavy_com_chave_nao_chama_ollama() -> None:
     ollama = FakeOllama()
     cloud = FakeCloud()
-    reply = HybridEngine(_config(), ollama, cloud, cache=ResponseCache(ttl_seconds=0)).reply(
+    reply = HybridEngine(
+        _config(), ollama, cloud, cache=ResponseCache(ttl_seconds=0), **_approve_cloud()
+    ).reply(
         "pensa mais sobre isso"
     )
 
@@ -370,7 +379,9 @@ def test_heavy_com_chave_nao_chama_ollama() -> None:
 def test_nuvem_fora_volta_ao_local() -> None:
     ollama = FakeOllama()
     cloud = FakeCloud(error=ProviderError("HTTP 503"))
-    reply = HybridEngine(_config(), ollama, cloud, cache=ResponseCache(ttl_seconds=0)).reply(
+    reply = HybridEngine(
+        _config(), ollama, cloud, cache=ResponseCache(ttl_seconds=0), **_approve_cloud()
+    ).reply(
         "a" * 1200
     )
 
@@ -388,6 +399,7 @@ def test_contexto_e_truncado_antes_da_nuvem() -> None:
         ollama,
         cloud,
         cache=ResponseCache(ttl_seconds=0),
+        **_approve_cloud(),
     ).reply(prompt)
 
     assert reply.provider == "cloud"
@@ -562,6 +574,7 @@ def test_motor_com_openrouter_falho_nao_cai_no_grok() -> None:
         chain,
         cloud_chain=chain,
         cache=ResponseCache(ttl_seconds=0),
+        **_approve_cloud(),
     ).reply("pensa mais")
     assert reply.provider == "local"
     assert reply.text == "resposta-local"

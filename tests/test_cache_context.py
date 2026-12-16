@@ -60,7 +60,14 @@ def test_motor_usa_cache_na_nuvem() -> None:
     cache = ResponseCache(ttl_seconds=60)
     ollama = FakeOllama()
     cloud = FakeCloud(text="primeira")
-    engine = HybridEngine(_config(), ollama, cloud, cache=cache)
+    engine = HybridEngine(
+        _config(),
+        ollama,
+        cloud,
+        cache=cache,
+        confirm_fn=lambda _msg: True,
+        has_tty_fn=lambda: True,
+    )
 
     first = engine.reply("pensa mais sobre cache")
     assert first.text == "primeira"

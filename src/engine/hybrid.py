@@ -120,14 +120,15 @@ class HybridEngine:
         self.cache = cache or ResponseCache(ttl_seconds=config.cache_ttl_seconds)
         self.cloud_log = cloud_log or CloudUsageLog.from_env()
         self.budget = budget or CloudBudget.from_env()
+        # Fail-closed: sem confirm_fn explícita, qualquer confirmação é negada
+        # (alinhado a engine_from_env; CLI sempre injeta confirm_fn).
         if confirm_fn is None:
-            self.confirm_fn = lambda _msg: True
-            self.has_tty_fn = has_tty_fn or (lambda: True)
+            self.confirm_fn = lambda _msg: False
         else:
             self.confirm_fn = confirm_fn
-            self.has_tty_fn = has_tty_fn or (
-                lambda: sys.stdin.isatty() and sys.stdout.isatty()
-            )
+        self.has_tty_fn = has_tty_fn or (
+            lambda: sys.stdin.isatty() and sys.stdout.isatty()
+        )
         self._cloud_session_confirmed = False
         self._cloud_confirm_path = cloud_confirm_path
         self._cloud_confirm_ttl_seconds = max(float(cloud_confirm_ttl_seconds), 0.0)

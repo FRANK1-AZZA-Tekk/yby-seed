@@ -8,17 +8,20 @@ from unittest.mock import MagicMock
 import pytest
 
 from src.vision.fusion.client import FusionClient
-from src.vision.fusion.config import FusionConfig
+from src.vision.fusion.config import FusionConfig, FusionDisabledError
 from src.vision.fusion.litellm_adapter import (
     DEFAULT_VISION_PORT,
     VISION_MODEL_NAME,
     register_fusion_route,
 )
 
+_FUSION_OK = {"YBY_GPU_PROFILE": "rtx3060_12gb"}
+
 
 def test_fusion_config_from_env_defaults() -> None:
     cfg = FusionConfig.from_env(
         {
+            **_FUSION_OK,
             "FUSION_MODEL_PATH": "",
             "FUSION_DEVICE": "",
             "FUSION_QUANTIZATION": "",
@@ -33,11 +36,12 @@ def test_fusion_config_from_env_defaults() -> None:
 
 
 def test_fusion_config_allows_explicit_none_override() -> None:
-    cfg = FusionConfig.from_env({"FUSION_QUANTIZATION": "none"})
+    cfg = FusionConfig.from_env({**_FUSION_OK, "FUSION_QUANTIZATION": "none"})
     assert cfg.quantization == "none"
 
 
 def test_fusion_config_from_env_overrides(monkeypatch) -> None:
+    monkeypatch.setenv("YBY_GPU_PROFILE", "rtx3060_12gb")
     monkeypatch.setenv("FUSION_MODEL_PATH", "/models/fusion-local")
     monkeypatch.setenv("FUSION_DEVICE", "cuda:0")
     monkeypatch.setenv("FUSION_QUANTIZATION", "4bit")
@@ -51,7 +55,19 @@ def test_fusion_config_from_env_overrides(monkeypatch) -> None:
 
 def test_fusion_config_invalid_quantization() -> None:
     with pytest.raises(ValueError, match="FUSION_QUANTIZATION"):
-        FusionConfig.from_env({"FUSION_QUANTIZATION": "fp32"})
+        FusionConfig.from_env({**_FUSION_OK, "FUSION_QUANTIZATION": "fp32"})
+
+
+def test_fusion_disabled_on_gtx1650_profile() -> None:
+    with pytest.raises(FusionDisabledError, match="gtx1650_4gb"):
+        FusionConfig.from_env({"YBY_GPU_PROFILE": "gtx1650_4gb"})
+
+
+def test_fusion_force_enable_on_gtx1650() -> None:
+    cfg = FusionConfig.from_env(
+        {"YBY_GPU_PROFILE": "gtx1650_4gb", "FUSION_ENABLED": "1", "FUSION_QUANTIZATION": "4bit"}
+    )
+    assert cfg.quantization == "4bit"
 
 
 class _FakeProcessor:
