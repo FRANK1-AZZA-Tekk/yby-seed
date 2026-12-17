@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from pydantic import ValidationError
+
 from src.yby.audio.mqtt_bus import InMemoryMqttBus, MqttPublisher
 from src.yby.extensions.intent_control import IntentControlError, SystemIntentController
 from src.yby.feed.schemas import (
@@ -354,6 +356,21 @@ class FeedService:
                 node_id=node_id, size=size, code=exc.status_code, exc=exc
             )
             raise
+        except ValidationError as exc:
+            # Motivo explícito só com loc/tipo — sem input/valores do payload.
+            parts: list[str] = []
+            for err in exc.errors():
+                loc = ".".join(str(x) for x in err.get("loc", ()))
+                typ = str(err.get("type") or "invalid")
+                parts.append(f"{loc}:{typ}" if loc else typ)
+            mapped = FeedServiceError(
+                "propose rejeitado: schema " + (",".join(parts) or "invalid"),
+                status_code=422,
+            )
+            self._log_propose_reject(
+                node_id=node_id, size=size, code=422, exc=mapped
+            )
+            raise mapped from exc
         except Exception as exc:  # noqa: BLE001
             self._log_propose_reject(node_id=node_id, size=size, code=422, exc=exc)
             raise FeedServiceError(
