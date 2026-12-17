@@ -14,12 +14,12 @@ from typing import Any
 from src.yby.audio.mqtt_bus import InMemoryMqttBus, MqttPublisher
 from src.yby.extensions.intent_control import IntentControlError, SystemIntentController
 from src.yby.feed.schemas import (
-    FEED_PROPOSE_FORBIDDEN_FIELDS,
     FEED_PROPOSE_MAX_BYTES,
     FeedEventIn,
     FeedItem,
     FeedItemCreate,
     FeedProposeIn,
+    find_forbidden_feed_keys,
 )
 from src.yby.feed.store import FeedStore
 from src.yby.feed.views import compact_card_json
@@ -269,21 +269,22 @@ class FeedService:
                     "payload propose deve ser objeto JSON",
                     status_code=422,
                 )
-            forbidden = FEED_PROPOSE_FORBIDDEN_FIELDS.intersection(data)
-            if forbidden:
+            forbidden_paths = find_forbidden_feed_keys(data)
+            if forbidden_paths:
                 raise FeedServiceError(
                     "propose rejeitado: campos proibidos "
-                    + ",".join(sorted(forbidden)),
+                    + ",".join(forbidden_paths),
                     status_code=422,
                 )
             proposal = FeedProposeIn.model_validate(data)
             self._check_propose_rate(node_id)
+            action_payload = proposal.action_payload.model_dump(mode="python")
             return await self.create_item(
                 FeedItemCreate(
                     source_node=node_id,  # type: ignore[arg-type]
                     category=proposal.category,
                     summary=proposal.summary,
-                    action_payload=dict(proposal.action_payload or {}),
+                    action_payload=action_payload,
                     status="pending",
                     topic=topic,
                 )
