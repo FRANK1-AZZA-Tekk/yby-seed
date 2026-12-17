@@ -301,6 +301,12 @@ class FeedService:
                     status_code=422,
                 )
             proposal = FeedProposeIn.model_validate(data)
+            action_name = proposal.action_payload.action
+            if action_name not in self._handlers:
+                raise FeedServiceError(
+                    f"ação desconhecida rejeitada na entrada: {action_name}",
+                    status_code=422,
+                )
             await self._check_pending_ceiling()
             self._check_propose_rate(node_id)
             action_payload = proposal.action_payload.model_dump(mode="python")
