@@ -95,3 +95,18 @@ class FeedEventIn(_StrictModel):
     action_payload: dict[str, Any] = Field(default_factory=dict)
     status: FeedItemStatus = "awaiting_approval"
     topic: str | None = None
+
+
+# Campos que a ponte MQTT propose NUNCA aceita (descarta + registra).
+FEED_PROPOSE_FORBIDDEN_FIELDS: frozenset[str] = frozenset(
+    {"approve", "approved", "requires_approval", "status"}
+)
+FEED_PROPOSE_MAX_BYTES = 2048
+
+
+class FeedProposeIn(_StrictModel):
+    """Proposta MQTT → card pendente. Sem status/aprovação no payload."""
+
+    category: FeedCategory
+    summary: str = Field(..., min_length=1, max_length=500)
+    action_payload: dict[str, Any] = Field(default_factory=dict)

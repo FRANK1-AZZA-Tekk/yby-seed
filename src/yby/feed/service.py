@@ -13,15 +13,37 @@ from typing import Any
 
 from src.yby.audio.mqtt_bus import InMemoryMqttBus, MqttPublisher
 from src.yby.extensions.intent_control import IntentControlError, SystemIntentController
-from src.yby.feed.schemas import FeedEventIn, FeedItem, FeedItemCreate
+from src.yby.feed.schemas import (
+    FEED_PROPOSE_FORBIDDEN_FIELDS,
+    FEED_PROPOSE_MAX_BYTES,
+    FeedEventIn,
+    FeedItem,
+    FeedItemCreate,
+    FeedProposeIn,
+)
 from src.yby.feed.store import FeedStore
 from src.yby.feed.views import compact_card_json
 
 FEED_MQTT_PREFIX = "yby/feed"
 FEED_MQTT_CARD_PREFIX = f"{FEED_MQTT_PREFIX}/card"
 FEED_MQTT_PENDING_TOPIC = f"{FEED_MQTT_PREFIX}/pending"
+FEED_MQTT_PROPOSE_PREFIX = f"{FEED_MQTT_PREFIX}/propose"
 _CARD_TOPIC_RE = re.compile(rf"^{re.escape(FEED_MQTT_CARD_PREFIX)}/[A-Za-z0-9_-]+$")
+_PROPOSE_TOPIC_RE = re.compile(
+    rf"^{re.escape(FEED_MQTT_PROPOSE_PREFIX)}/([a-z0-9][a-z0-9-]{{0,31}})$"
+)
 _PENDING_STATUSES = frozenset({"pending", "awaiting_approval"})
+_VALID_SOURCE_NODES: frozenset[str] = frozenset(
+    {
+        "pc-hub",
+        "xiaomi-12",
+        "cybertupa",
+        "twatch-s3",
+        "yby-glass",
+        "moto-edge-30",
+        "system",
+    }
+)
 ActionHandler = Callable[[FeedItem], Awaitable[dict[str, Any]]]
 
 # Decisão do servidor — cliente NÃO controla requires_approval.
@@ -83,6 +105,9 @@ class FeedService:
         mqtt_bus: MqttPublisher | None = None,
         intent: SystemIntentController | None = None,
         action_handlers: dict[str, ActionHandler] | None = None,
+        propose_rate_limit: int = 30,
+        propose_rate_window_s: float = 60.0,
+        propose_max_bytes: int = FEED_PROPOSE_MAX_BYTES,
     ) -> None:
         if store is not None:
             self.store = store
@@ -94,6 +119,10 @@ class FeedService:
         self._handlers: dict[str, ActionHandler] = action_handlers or {}
         self._subscribers: list[asyncio.Queue[FeedItem]] = []
         self._bg_tasks: set[asyncio.Task[Any]] = set()
+        self.propose_rate_limit = max(1, propose_rate_limit)
+        self.propose_rate_window_s = max(0.1, propose_rate_window_s)
+        self.propose_max_bytes = max(64, propose_max_bytes)
+        self._propose_hits: dict[str, list[float]] = {}
         self._register_default_handlers()
 
     def _register_default_handlers(self) -> None:
@@ -189,6 +218,85 @@ class FeedService:
         data.setdefault("topic", topic)
         event = FeedEventIn.model_validate(data)
         return await self.ingest_event(event)
+
+    def _parse_propose_node(self, topic: str) -> str:
+        match = _PROPOSE_TOPIC_RE.fullmatch(topic)
+        if match is None:
+            raise FeedServiceError(
+                f"tópico propose fora da allowlist: {topic!r}",
+                status_code=422,
+            )
+        node_id = match.group(1)
+        if node_id not in _VALID_SOURCE_NODES:
+            raise FeedServiceError(
+                f"node_id propose desconhecido: {node_id!r}",
+                status_code=422,
+            )
+        return node_id
+
+    def _check_propose_rate(self, node_id: str) -> None:
+        now = _utc_now().timestamp()
+        window_start = now - self.propose_rate_window_s
+        hits = [t for t in self._propose_hits.get(node_id, []) if t >= window_start]
+        if len(hits) >= self.propose_rate_limit:
+            self._propose_hits[node_id] = hits
+            raise FeedServiceError(
+                f"rate limit propose excedido para nó {node_id}",
+                status_code=429,
+            )
+        hits.append(now)
+        self._propose_hits[node_id] = hits
+
+    async def ingest_propose_mqtt(
+        self, topic: str, payload: str | bytes
+    ) -> FeedItem:
+        """Ponte MQTT → `create_item` como PROPOSTA pendente.
+
+        Nunca aprova/dispensa/reverte. Campos de aprovação/status → rejeição.
+        """
+
+        try:
+            node_id = self._parse_propose_node(topic)
+            raw = payload.decode("utf-8") if isinstance(payload, bytes) else payload
+            if len(raw.encode("utf-8")) > self.propose_max_bytes:
+                raise FeedServiceError(
+                    f"payload propose excede teto de {self.propose_max_bytes} bytes",
+                    status_code=422,
+                )
+            data = json.loads(raw)
+            if not isinstance(data, dict):
+                raise FeedServiceError(
+                    "payload propose deve ser objeto JSON",
+                    status_code=422,
+                )
+            forbidden = FEED_PROPOSE_FORBIDDEN_FIELDS.intersection(data)
+            if forbidden:
+                raise FeedServiceError(
+                    "propose rejeitado: campos proibidos "
+                    + ",".join(sorted(forbidden)),
+                    status_code=422,
+                )
+            proposal = FeedProposeIn.model_validate(data)
+            self._check_propose_rate(node_id)
+            return await self.create_item(
+                FeedItemCreate(
+                    source_node=node_id,  # type: ignore[arg-type]
+                    category=proposal.category,
+                    summary=proposal.summary,
+                    action_payload=dict(proposal.action_payload or {}),
+                    status="pending",
+                    topic=topic,
+                )
+            )
+        except FeedServiceError as exc:
+            logger.warning("MQTT propose descartado (%s): %s", topic, exc.detail)
+            raise
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("MQTT propose inválido (%s): %s", topic, exc)
+            raise FeedServiceError(
+                f"propose inválido: {exc}",
+                status_code=422,
+            ) from exc
 
     async def list_items(
         self,
