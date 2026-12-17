@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
+import re
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,17 +15,32 @@ from src.yby.audio.mqtt_bus import InMemoryMqttBus, MqttPublisher
 from src.yby.extensions.intent_control import IntentControlError, SystemIntentController
 from src.yby.feed.schemas import FeedEventIn, FeedItem, FeedItemCreate
 from src.yby.feed.store import FeedStore
+from src.yby.feed.views import compact_card_json
 
 FEED_MQTT_PREFIX = "yby/feed"
+FEED_MQTT_CARD_PREFIX = f"{FEED_MQTT_PREFIX}/card"
+FEED_MQTT_PENDING_TOPIC = f"{FEED_MQTT_PREFIX}/pending"
+_CARD_TOPIC_RE = re.compile(rf"^{re.escape(FEED_MQTT_CARD_PREFIX)}/[A-Za-z0-9_-]+$")
+_PENDING_STATUSES = frozenset({"pending", "awaiting_approval"})
 ActionHandler = Callable[[FeedItem], Awaitable[dict[str, Any]]]
 
 # Decisão do servidor — cliente NÃO controla requires_approval.
 # system_intent nunca entra aqui (HITL sempre obrigatório).
 ACTIONS_WITHOUT_APPROVAL: frozenset[str] = frozenset({"noop"})
 
+logger = logging.getLogger(__name__)
+
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def is_allowed_feed_publish_topic(topic: str) -> bool:
+    """Allowlist fechada de tópicos de *saída* do Feed."""
+
+    if topic == FEED_MQTT_PENDING_TOPIC:
+        return True
+    return _CARD_TOPIC_RE.fullmatch(topic) is not None
 
 
 class FeedServiceError(RuntimeError):
@@ -107,10 +124,31 @@ class FeedService:
         for queue in dead:
             self.unsubscribe(queue)
 
+    async def _safe_publish(self, topic: str, payload: str) -> None:
+        if not is_allowed_feed_publish_topic(topic):
+            logger.warning("tópico MQTT fora da allowlist ignorado: %s", topic)
+            return
+        try:
+            await self.mqtt_bus.publish(topic, payload, qos=1)
+        except Exception as exc:  # noqa: BLE001 — falha de broker não quebra a API
+            logger.warning("MQTT feed publish falhou (%s): %s", topic, exc)
+
+    async def _publish_pending_summary(self) -> None:
+        items, total = await self.list_items(limit=50)
+        pending_ids = [it.id for it in items if it.status in _PENDING_STATUSES]
+        payload = json.dumps(
+            {"count": len(pending_ids), "ids": pending_ids, "listed_total": total},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        await self._safe_publish(FEED_MQTT_PENDING_TOPIC, payload)
+
     async def _publish_mqtt(self, item: FeedItem) -> None:
-        topic = f"{FEED_MQTT_PREFIX}/{item.category}/{item.id}"
-        payload = item.model_dump(mode="json")
-        await self.mqtt_bus.publish(topic, json.dumps(payload, ensure_ascii=False), qos=1)
+        """Projeção compacta em `yby/feed/card/<id>` + resumo de pendentes."""
+
+        topic = f"{FEED_MQTT_CARD_PREFIX}/{item.id}"
+        await self._safe_publish(topic, compact_card_json(item))
+        await self._publish_pending_summary()
 
     async def create_item(self, body: FeedItemCreate) -> FeedItem:
         payload = dict(body.action_payload or {})
@@ -209,6 +247,7 @@ class FeedService:
                 result={"error": str(exc)},
             )
             assert failed is not None
+            await self._publish_mqtt(failed)
             await self._broadcast(failed)
             return failed
 
