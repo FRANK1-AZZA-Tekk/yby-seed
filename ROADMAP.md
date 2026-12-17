@@ -29,8 +29,9 @@ Definição de **pronto** (aceite do dono no PC Hub + gates no SHA atual):
 1. Smokes do núcleo (Ollama local + OpenRouter com confirmação) em [PROGRESS.md](PROGRESS.md).
 2. `agent_loop` endurecido (portão de conclusão, anti-repetição, backup recuperável) e política fail-closed.
 3. Segurança do Feed propose (schema estrito, rates, idempotência, tetos pending, logs sem payload) + auth HTTP.
-4. Docs de estado alinhados (`PROGRESS`, este roadmap, [LAYER_ADMISSION](docs/LAYER_ADMISSION.md)).
-5. Tag de release só após smokes + decisão explícita do dono.
+4. Segurança do repo: threat model OWASP ASI01–ASI10, pip-audit/Dependabot e SECURITY.md revisado (Lote C).
+5. Docs de estado alinhados (`PROGRESS`, este roadmap, [LAYER_ADMISSION](docs/LAYER_ADMISSION.md)).
+6. Tag de release só após smokes + decisão explícita do dono.
 
 Camadas novas (código em `main` @ `95b135a`; admissão formal ainda é decisão do dono):
 
@@ -38,7 +39,8 @@ Camadas novas (código em `main` @ `95b135a`; admissão formal ainda é decisão
 |---|---|
 | **Agent Feed** (`src/yby/feed`, MQTT `yby/feed/#`, #228/#230) | Código ativo fora do `ask`; ficha em `proposta` |
 | **Extensões / system intent** (`src/yby/extensions`, catálogos `plugins/` `models/` `harnesses/`) | Contrato versionado; ficha em `proposta` |
-| **Contrato do enxame** (malha D15 / nós documentados) | Admitido como D15; aceite em hardware real pendente |
+| **Malha D15** | Admitida; aceite em hardware real pendente |
+| **Contrato do enxame físico** (#227) | PR aberto, fora da main; escopo v1 = decisão do dono |
 
 ---
 
@@ -158,10 +160,10 @@ Itens são **issues futuras** no sentido de planejamento; não implicam código 
 Pendentes (origem #222; sem aceite por item — não iniciar):
 
 - **R6** — mapa canônico de routing (`ask` SoT vs malha D15) — pendente no seed: falta tabela única de rotas ask x malha D15
-- **R7** — renome/disclaimer glass → contracts/sim — não verificado: confirmar se o rename (glass) / o sync docs-SPA ainda estão incompletos, antes de implementar
+- **R7** — renome/disclaimer glass → contracts/sim — não verificado: confirmar se o rename glass ainda está incompleto, antes de implementar
 - **R8** — portas Compose vs app + `mqtt_http_url` — fora do escopo do seed (D7); fonte em yby-core
 - **R9** — reclassificar risco LOW com side-effects (HITL) — fora do escopo do seed (D7); fonte em yby-core
-- **R11** — sync tokens docs↔SPA (sem Style Dictionary) — não verificado: confirmar se o rename (glass) / o sync docs-SPA ainda estão incompletos, antes de implementar
+- **R11** — sync tokens docs↔SPA (sem Style Dictionary) — não verificado: confirmar se o sync de tokens docs-SPA ainda está incompleto, antes de implementar
 
 ### P0 — essencial para o próximo MVP agente
 

@@ -2,7 +2,7 @@
 
 **Documento canônico.** Regula como uma camada entra, cresce, congela ou sai do repositório. Não substitui D1–D15 ([DECISIONS.md](../DECISIONS.md)); em conflito, a decisão vigente prevalece e esta política deve ser corrigida.
 
-**Base da classificação:** `main` @ `95b135a` (2026-12-17, pós #230).
+**Base da classificação:** linhas Feed e Extensões classificadas em 2026-12-17 (`main` @ `95b135a`, pós #230); demais linhas em `dbf3ce3` (2026-11-26).
 
 ## 1. Escopo e autoridade
 
