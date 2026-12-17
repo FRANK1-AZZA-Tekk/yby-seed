@@ -2,7 +2,7 @@
 
 **Documento canônico.** Regula como uma camada entra, cresce, congela ou sai do repositório. Não substitui D1–D15 ([DECISIONS.md](../DECISIONS.md)); em conflito, a decisão vigente prevalece e esta política deve ser corrigida.
 
-**Base da classificação:** `main` @ `dbf3ce3` (2026-11-26).
+**Base da classificação:** `main` @ `95b135a` (2026-12-17, pós #230).
 
 ## 1. Escopo e autoridade
 
@@ -98,6 +98,8 @@ Recomendações são **propostas** para decisão do dono; nesta rodada nada foi 
 |---|---|---|---|---|
 | **Visão** (`src/vision`, D14, `requirements-vision.txt`) | `congelada` (de fato) | Cliente FUSION/plano B; sem CLI | Validação pt-BR (D14); único skip da suíte (Pillow) | **congelar** |
 | **Malha D15** (`src/yby/routing`, `src/yby/audio`, `src/yby/edge_sync`, `src/yby/app.py`; `requirements-mesh.txt`) | `admitida` (D15) | Contratos e roteamento com `PrivacyGate`; testes em `tests/yby/` | Sem aceite em hardware/serviços reais; sobreposição de áudio com `src/voice` | **congelar** |
+| **Agent Feed** (`src/yby/feed`, HTTP `/api/v1/feed/*`, MQTT `yby/feed/#`; #228/#230) | `proposta` (aguardando o dono) | Cards vivos + HITL; propose MQTT só pendente via `FeedService` | Ficha abaixo; smoke Mosquitto no hub; admissão formal | **não aceitar por inferência** |
+| **Extensões / system intent** (`src/yby/extensions`, `plugins/` `models/` `harnesses/`; #228) | `proposta` (aguardando o dono) | Contrato de plugins e `SystemIntentController` | Ficha abaixo; alinhar LiteLLM ↔ `models/*.yaml` | **não aceitar por inferência** |
 | **yby_machine** (`src/yby_machine`; CLI `machine`) | `ativa` (CLI) | Gerador PWA offline Spec-First (#142) | Sem ficha de admissão nem aceite de uso registrado | **manter**; expansão só com ficha |
 | **Evo** (`src/evo`; CLI `evo`) | `ativa` (CLI) | Relatórios locais de observabilidade (só leitura) | — | **manter** |
 | **Agentes legados** (`src/agents`, `src/core`) | `congelada` (de fato) | Router/Planning/Execution/Validation com testes `tests/test_*_agent.py`; `src/core` só usado por eles | Sobreposição com `src/agent_loop`; fora do `ask` | **arquivar (candidato)** — decisão do dono |
@@ -110,4 +112,47 @@ Recomendações são **propostas** para decisão do dono; nesta rodada nada foi 
 - **Áudio:** `src/voice` (D11) e `src/yby/audio` (D15) cobrem voz; a fronteira deve constar na ficha de qualquer expansão de uma delas.
 - **Agentes:** `src/agents` + `src/core` e `src/agent_loop`; só `agent_loop` está na CLI.
 - **Gateway ↔ malha:** `src/yby` depende de `src/gateway/auth.py`; congelar o gateway não pode quebrar esse contrato.
+- **Feed ↔ extensões:** propose MQTT e `system_intent` dependem de `FeedService` + `SystemIntentController`; HITL só via HTTP autenticado.
 - **Edição por agente:** o perfil OpenCode permite editar `docs/*`, inclusive esta política; mudanças nela seguem a mesma revisão do dono.
+
+## 7. Fichas em `proposta` (aguardando o dono)
+
+Código já existe em `main` (#228/#230). **Estado:** `proposta` — o dono decide se promove a `admitida`/`ativa`. Agentes não declaram aceite.
+
+### 7.1 Agent Feed
+
+1. **Qual problema real resolve?** Ver cards de sugestão/tarefa no hub e no watch, com aprovação humana antes de efeito.
+2. **Qual é o menor escopo?** `FeedService` + SQLite + HTTP autenticado + MQTT propose/pending/card (sem `FeedHub`/ring).
+3. **Como será validado?** Testes offline `tests/yby/test_feed_*`; smoke Mosquitto no PC Hub com auth/ACL fora de loopback.
+4. **O que fica fora?** Approve/dismiss/revert por MQTT; broker sem auth; hardware real do watch; integração ao `ask`.
+5. **Quem decide?** Dono do repositório.
+6. **Quando será removida ou arquivada?** Se o dono rejeitar a admissão ou se outra superfície de HITL a substituir.
+
+| Campo | Conteúdo |
+|---|---|
+| Usuário / caso | Operador no hub; nós (ex. twatch) só propõem |
+| Escopo mínimo | `src/yby/feed/`, docs em `docs/architecture/yby-agent-feed-and-plugins.md` |
+| Aceite | CI offline; smoke hub = decisão do dono |
+| Testes | `test_feed_*`, propose C1–C8 |
+| Riscos | Flood MQTT, HITL bypass, VRAM irrelevante; auth broker (D10/D12) |
+| Decisor | Dono |
+| Arquivamento | Sem uso no hub + decisão explícita |
+
+### 7.2 Extensões / system intent
+
+1. **Qual problema real resolve?** Ligar/desligar intenções de sistema (ex. offline_strict) com auditoria e HITL.
+2. **Qual é o menor escopo?** `SystemIntentController` + catálogos versionados `plugins/` `models/` `harnesses/`.
+3. **Como será validado?** Testes em `tests/yby/`; alinhamento documentado LiteLLM ↔ `models/*.yaml` sem runtime inventado.
+4. **O que fica fora?** Marketplace de plugins; auto-aprovação; nuvem por padrão.
+5. **Quem decide?** Dono do repositório.
+6. **Quando será removida ou arquivada?** Se o dono rejeitar ou se o Feed deixar de usá-la.
+
+| Campo | Conteúdo |
+|---|---|
+| Usuário / caso | Operador via Feed HITL / hub |
+| Escopo mínimo | `src/yby/extensions/`, catálogos citados |
+| Aceite | CI offline; política de chaves só pelo dono |
+| Testes | cobertos junto ao Feed / intent |
+| Riscos | Side effects de intent; confusão com LiteLLM |
+| Decisor | Dono |
+| Arquivamento | Sem consumidores + decisão explícita |
