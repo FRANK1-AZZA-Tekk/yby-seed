@@ -106,8 +106,10 @@ class FeedService:
         intent: SystemIntentController | None = None,
         action_handlers: dict[str, ActionHandler] | None = None,
         propose_rate_limit: int = 30,
+        propose_global_rate_limit: int = 120,
         propose_rate_window_s: float = 60.0,
         propose_max_bytes: int = FEED_PROPOSE_MAX_BYTES,
+        propose_max_pending: int = 200,
     ) -> None:
         if store is not None:
             self.store = store
@@ -120,9 +122,12 @@ class FeedService:
         self._subscribers: list[asyncio.Queue[FeedItem]] = []
         self._bg_tasks: set[asyncio.Task[Any]] = set()
         self.propose_rate_limit = max(1, propose_rate_limit)
+        self.propose_global_rate_limit = max(1, propose_global_rate_limit)
         self.propose_rate_window_s = max(0.1, propose_rate_window_s)
         self.propose_max_bytes = max(64, propose_max_bytes)
+        self.propose_max_pending = max(1, propose_max_pending)
         self._propose_hits: dict[str, list[float]] = {}
+        self._propose_global_hits: list[float] = []
         self._register_default_handlers()
 
     def _register_default_handlers(self) -> None:
@@ -244,8 +249,27 @@ class FeedService:
                 f"rate limit propose excedido para nó {node_id}",
                 status_code=429,
             )
+        global_hits = [t for t in self._propose_global_hits if t >= window_start]
+        if len(global_hits) >= self.propose_global_rate_limit:
+            self._propose_global_hits = global_hits
+            raise FeedServiceError(
+                "rate limit propose global excedido na janela",
+                status_code=429,
+            )
         hits.append(now)
         self._propose_hits[node_id] = hits
+        global_hits.append(now)
+        self._propose_global_hits = global_hits
+
+    async def _check_pending_ceiling(self) -> None:
+        pending = await self.store.count(status="pending")
+        awaiting = await self.store.count(status="awaiting_approval")
+        total_open = pending + awaiting
+        if total_open >= self.propose_max_pending:
+            raise FeedServiceError(
+                f"teto de cards pending excedido ({total_open}>={self.propose_max_pending})",
+                status_code=429,
+            )
 
     async def ingest_propose_mqtt(
         self, topic: str, payload: str | bytes
@@ -277,6 +301,7 @@ class FeedService:
                     status_code=422,
                 )
             proposal = FeedProposeIn.model_validate(data)
+            await self._check_pending_ceiling()
             self._check_propose_rate(node_id)
             action_payload = proposal.action_payload.model_dump(mode="python")
             return await self.create_item(
