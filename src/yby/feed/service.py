@@ -7,6 +7,7 @@ import json
 import logging
 import re
 import sqlite3
+import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -245,7 +246,8 @@ class FeedService:
         return node_id
 
     def _check_propose_rate(self, node_id: str) -> None:
-        now = _utc_now().timestamp()
+        # Monotonic: NTP/wall clock não reinicia a janela de taxa.
+        now = time.monotonic()
         window_start = now - self.propose_rate_window_s
         hits = [t for t in self._propose_hits.get(node_id, []) if t >= window_start]
         if len(hits) >= self.propose_rate_limit:
