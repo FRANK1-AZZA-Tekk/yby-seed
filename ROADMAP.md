@@ -157,11 +157,11 @@ Itens são **issues futuras** no sentido de planejamento; não implicam código 
 
 Pendentes (origem #222; sem aceite por item — não iniciar):
 
-- **R6** — mapa canônico de routing (`ask` SoT vs malha D15)
-- **R7** — renome/disclaimer glass → contracts/sim
-- **R8** — portas Compose vs app + `mqtt_http_url` (SoT em yby-core)
-- **R9** — reclassificar risco LOW com side-effects (HITL; SoT em yby-core)
-- **R11** — sync tokens docs↔SPA (sem Style Dictionary)
+- **R6** — mapa canônico de routing (`ask` SoT vs malha D15) — pendente no seed: falta tabela única de rotas ask x malha D15
+- **R7** — renome/disclaimer glass → contracts/sim — não verificado: confirmar se o rename (glass) / o sync docs-SPA ainda estão incompletos, antes de implementar
+- **R8** — portas Compose vs app + `mqtt_http_url` — fora do escopo do seed (D7); fonte em yby-core
+- **R9** — reclassificar risco LOW com side-effects (HITL) — fora do escopo do seed (D7); fonte em yby-core
+- **R11** — sync tokens docs↔SPA (sem Style Dictionary) — não verificado: confirmar se o rename (glass) / o sync docs-SPA ainda estão incompletos, antes de implementar
 
 ### P0 — essencial para o próximo MVP agente
 
