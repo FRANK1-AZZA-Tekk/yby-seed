@@ -55,6 +55,7 @@ class FeedItemCreate(_StrictModel):
     action_payload: dict[str, Any] = Field(default_factory=dict)
     status: FeedItemStatus = "pending"
     topic: str | None = Field(default=None, max_length=200)
+    idempotency_key: str | None = Field(default=None, max_length=64)
 
 
 class FeedItem(_StrictModel):
@@ -67,6 +68,7 @@ class FeedItem(_StrictModel):
     status: FeedItemStatus = "pending"
     topic: str | None = None
     result: dict[str, Any] = Field(default_factory=dict)
+    idempotency_key: str | None = None
 
     @field_validator("timestamp", mode="before")
     @classmethod
@@ -162,4 +164,10 @@ class FeedProposeIn(_StrictModel):
 
     category: FeedCategory
     summary: str = Field(..., min_length=1, max_length=500)
+    idempotency_key: str = Field(
+        ...,
+        min_length=8,
+        max_length=64,
+        pattern=r"^[A-Za-z0-9_-]{8,64}$",
+    )
     action_payload: FeedProposeActionPayload

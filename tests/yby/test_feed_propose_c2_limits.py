@@ -12,11 +12,13 @@ from src.yby.feed.service import FEED_MQTT_PROPOSE_PREFIX, FeedService, FeedServ
 from src.yby.feed.store import FeedStore
 
 
-def _body(summary: str = "ping") -> str:
+def _body(summary: str = "ping", *, key: str | None = None) -> str:
+    idem = key or ("k-" + summary.replace(" ", "-")[:40]).ljust(8, "0")[:64]
     return json.dumps(
         {
             "category": "telemetry",
             "summary": summary,
+            "idempotency_key": idem,
             "action_payload": {"action": "noop"},
         }
     )

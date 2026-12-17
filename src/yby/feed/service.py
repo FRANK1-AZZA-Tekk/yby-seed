@@ -195,6 +195,7 @@ class FeedService:
             status=body.status,
             topic=body.topic,
             timestamp=_utc_now(),
+            idempotency_key=body.idempotency_key,
         )
         await self.store.insert(item)
         await self._publish_mqtt(item)
@@ -307,6 +308,12 @@ class FeedService:
                     f"ação desconhecida rejeitada na entrada: {action_name}",
                     status_code=422,
                 )
+            existing = await self.store.get_by_idempotency(
+                source_node=node_id,
+                idempotency_key=proposal.idempotency_key,
+            )
+            if existing is not None:
+                return existing
             await self._check_pending_ceiling()
             self._check_propose_rate(node_id)
             action_payload = proposal.action_payload.model_dump(mode="python")
@@ -318,6 +325,7 @@ class FeedService:
                     action_payload=action_payload,
                     status="pending",
                     topic=topic,
+                    idempotency_key=proposal.idempotency_key,
                 )
             )
         except FeedServiceError as exc:

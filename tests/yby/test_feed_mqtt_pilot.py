@@ -42,6 +42,7 @@ async def test_timer_600s_pilot_e2e(tmp_path: Path) -> None:
             {
                 "category": "agent_suggestion",
                 "summary": "timer 600 s",
+                "idempotency_key": "pilot-timer-600-e2e",
                 "action_payload": {
                     "action": "system_intent",
                     "params": {

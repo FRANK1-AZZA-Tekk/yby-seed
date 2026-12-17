@@ -30,6 +30,7 @@ async def test_propose_rejects_extra_key_in_action_payload(tmp_path: Path) -> No
                 {
                     "category": "agent_suggestion",
                     "summary": "evil key",
+                    "idempotency_key": "c1-evil-key-01",
                     "action_payload": {"action": "noop", "evil": 1},
                 }
             ),
@@ -54,6 +55,7 @@ async def test_propose_rejects_approve_inside_action_payload(tmp_path: Path) -> 
                 {
                     "category": "agent_suggestion",
                     "summary": "nested approve",
+                    "idempotency_key": "c1-approve-nested",
                     "action_payload": {"approve": True},
                 }
             ),
@@ -79,6 +81,7 @@ async def test_propose_rejects_approve_case_insensitive_top_level(tmp_path: Path
                     "Approve": True,
                     "category": "agent_suggestion",
                     "summary": "cased",
+                    "idempotency_key": "c1-Approve-top1",
                     "action_payload": {"action": "noop"},
                 }
             ),
@@ -103,6 +106,7 @@ async def test_propose_rejects_requires_approval_with_hyphen_underscore(tmp_path
                 {
                     "category": "alert",
                     "summary": "hyphen",
+                    "idempotency_key": "c1-requires-hyphen",
                     "action_payload": {"action": "noop"},
                     "requires-approval": False,
                 }

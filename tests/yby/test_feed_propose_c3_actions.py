@@ -27,6 +27,7 @@ async def test_propose_rejects_unknown_action_shell(tmp_path: Path) -> None:
                 {
                     "category": "agent_suggestion",
                     "summary": "não execute shell",
+                    "idempotency_key": "c3-shell-reject-01",
                     "action_payload": {"action": "shell", "params": {"cmd": "id"}},
                 }
             ),
@@ -54,6 +55,7 @@ async def test_propose_accepts_handler_registered_action(tmp_path: Path) -> None
             {
                 "category": "agent_suggestion",
                 "summary": "custom",
+                "idempotency_key": "c3-custom-ok-0001",
                 "action_payload": {"action": "custom_ok"},
             }
         ),

@@ -34,6 +34,7 @@ async def test_propose_creates_pending_item(tmp_path: Path) -> None:
             {
                 "category": "agent_suggestion",
                 "summary": "Timer 600 s",
+                "idempotency_key": "r23-create-pending",
                 "action_payload": {"action": "noop", "params": {"seconds": 600}},
             }
         ),
@@ -66,6 +67,7 @@ async def test_propose_rejects_approval_or_status_fields(
     body = {
         "category": "agent_suggestion",
         "summary": "bypass",
+        "idempotency_key": "r23-poison-fields",
         "action_payload": {"action": "noop"},
         **poison,
     }
@@ -92,6 +94,7 @@ async def test_propose_system_intent_never_born_approved(tmp_path: Path) -> None
             {
                 "category": "agent_suggestion",
                 "summary": "ligar offline_strict",
+                "idempotency_key": "r23-sys-intent-01",
                 "action_payload": {
                     "action": "system_intent",
                     "params": {"key": "offline_strict", "value": True},
@@ -116,6 +119,7 @@ async def test_propose_rejects_oversized_payload(tmp_path: Path) -> None:
         {
             "category": "alert",
             "summary": "x" * 5000,
+            "idempotency_key": "r23-oversized-01",
             "action_payload": {"action": "noop"},
         }
     )
@@ -134,21 +138,42 @@ async def test_propose_rate_limit_per_node(tmp_path: Path) -> None:
         propose_rate_window_s=60.0,
     )
     await service.ensure_ready()
-    body = json.dumps(
-        {
-            "category": "telemetry",
-            "summary": "ping",
-            "action_payload": {"action": "noop"},
-        }
-    )
-    for _ in range(3):
+    for i in range(3):
+        body = json.dumps(
+            {
+                "category": "telemetry",
+                "summary": "ping",
+                "idempotency_key": f"r23-rate-node-{i:02d}",
+                "action_payload": {"action": "noop"},
+            }
+        )
         item = await service.ingest_propose_mqtt(_propose_topic(), body)
         assert item is not None
     with pytest.raises(FeedServiceError) as excinfo:
-        await service.ingest_propose_mqtt(_propose_topic(), body)
+        await service.ingest_propose_mqtt(
+            _propose_topic(),
+            json.dumps(
+                {
+                    "category": "telemetry",
+                    "summary": "ping",
+                    "idempotency_key": "r23-rate-node-03",
+                    "action_payload": {"action": "noop"},
+                }
+            ),
+        )
     assert excinfo.value.status_code == 429
     # Outro nó não compartilha o orçamento.
-    other = await service.ingest_propose_mqtt(_propose_topic("pc-hub"), body)
+    other = await service.ingest_propose_mqtt(
+        _propose_topic("pc-hub"),
+        json.dumps(
+            {
+                "category": "telemetry",
+                "summary": "ping",
+                "idempotency_key": "r23-rate-other-01",
+                "action_payload": {"action": "noop"},
+            }
+        ),
+    )
     assert other is not None
 
 
@@ -166,6 +191,7 @@ async def test_propose_rejects_unknown_topic(tmp_path: Path) -> None:
                 {
                     "category": "alert",
                     "summary": "nope",
+                    "idempotency_key": "r23-bad-topic-01",
                     "action_payload": {"action": "noop"},
                 }
             ),

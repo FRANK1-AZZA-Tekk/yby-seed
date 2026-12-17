@@ -39,15 +39,30 @@ class FeedStore:
                     action_payload TEXT NOT NULL,
                     status TEXT NOT NULL,
                     topic TEXT,
-                    result TEXT NOT NULL DEFAULT '{}'
+                    result TEXT NOT NULL DEFAULT '{}',
+                    idempotency_key TEXT
                 )
                 """
             )
+            cols = {
+                row[1] for row in conn.execute("PRAGMA table_info(feed_items)")
+            }
+            if "idempotency_key" not in cols:
+                conn.execute(
+                    "ALTER TABLE feed_items ADD COLUMN idempotency_key TEXT"
+                )
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_feed_status ON feed_items(status)"
             )
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_feed_ts ON feed_items(timestamp DESC)"
+            )
+            conn.execute(
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_feed_node_idempotency
+                ON feed_items(source_node, idempotency_key)
+                WHERE idempotency_key IS NOT NULL AND idempotency_key != ''
+                """
             )
             conn.commit()
 
@@ -55,6 +70,7 @@ class FeedStore:
         await asyncio.to_thread(self._init_sync)
 
     def _row_to_item(self, row: sqlite3.Row) -> FeedItem:
+        keys = set(row.keys())
         return FeedItem(
             id=row["id"],
             timestamp=datetime.fromisoformat(row["timestamp"]),
@@ -65,6 +81,7 @@ class FeedStore:
             status=row["status"],
             topic=row["topic"],
             result=json.loads(row["result"] or "{}"),
+            idempotency_key=row["idempotency_key"] if "idempotency_key" in keys else None,
         )
 
     def _insert_sync(self, item: FeedItem) -> FeedItem:
@@ -73,8 +90,8 @@ class FeedStore:
                 """
                 INSERT INTO feed_items (
                     id, timestamp, source_node, category, summary,
-                    action_payload, status, topic, result
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    action_payload, status, topic, result, idempotency_key
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     item.id,
@@ -86,6 +103,7 @@ class FeedStore:
                     item.status,
                     item.topic,
                     json.dumps(item.result, ensure_ascii=False),
+                    item.idempotency_key,
                 ),
             )
             conn.commit()
@@ -103,6 +121,29 @@ class FeedStore:
 
     async def get(self, item_id: str) -> FeedItem | None:
         return await asyncio.to_thread(self._get_sync, item_id)
+
+    def _get_by_idempotency_sync(
+        self, *, source_node: str, idempotency_key: str
+    ) -> FeedItem | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT * FROM feed_items
+                WHERE source_node = ? AND idempotency_key = ?
+                LIMIT 1
+                """,
+                (source_node, idempotency_key),
+            ).fetchone()
+        return self._row_to_item(row) if row else None
+
+    async def get_by_idempotency(
+        self, *, source_node: str, idempotency_key: str
+    ) -> FeedItem | None:
+        return await asyncio.to_thread(
+            self._get_by_idempotency_sync,
+            source_node=source_node,
+            idempotency_key=idempotency_key,
+        )
 
     def _list_sync(
         self,

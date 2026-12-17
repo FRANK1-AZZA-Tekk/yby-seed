@@ -40,6 +40,7 @@ def _timer_propose_body() -> dict[str, Any]:
     return {
         "category": "agent_suggestion",
         "summary": f"timer {TIMER_SECONDS} s",
+        "idempotency_key": f"pilot-timer-{TIMER_SECONDS}-v1",
         "action_payload": {
             "action": "system_intent",
             "params": {
