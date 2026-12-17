@@ -115,6 +115,7 @@ class FeedService:
         propose_rate_window_s: float = 60.0,
         propose_max_bytes: int = FEED_PROPOSE_MAX_BYTES,
         propose_max_pending: int = 200,
+        propose_max_pending_per_node: int = 50,
     ) -> None:
         if store is not None:
             self.store = store
@@ -131,6 +132,12 @@ class FeedService:
         self.propose_rate_window_s = max(0.1, propose_rate_window_s)
         self.propose_max_bytes = max(64, propose_max_bytes)
         self.propose_max_pending = max(1, propose_max_pending)
+        per_node = max(1, propose_max_pending_per_node)
+        if per_node > self.propose_max_pending:
+            raise ValueError(
+                "propose_max_pending_per_node deve ser <= propose_max_pending"
+            )
+        self.propose_max_pending_per_node = per_node
         self._propose_hits: dict[str, list[float]] = {}
         self._propose_global_hits: list[float] = []
         self._register_default_handlers()
@@ -268,7 +275,20 @@ class FeedService:
         global_hits.append(now)
         self._propose_global_hits = global_hits
 
-    async def _check_pending_ceiling(self) -> None:
+    async def _check_pending_ceiling(self, node_id: str) -> None:
+        pending_node = await self.store.count(
+            status="pending", source_node=node_id
+        )
+        awaiting_node = await self.store.count(
+            status="awaiting_approval", source_node=node_id
+        )
+        open_node = pending_node + awaiting_node
+        if open_node >= self.propose_max_pending_per_node:
+            raise FeedServiceError(
+                f"teto de cards pending do nó {node_id} excedido "
+                f"({open_node}>={self.propose_max_pending_per_node})",
+                status_code=429,
+            )
         pending = await self.store.count(status="pending")
         awaiting = await self.store.count(status="awaiting_approval")
         total_open = pending + awaiting
@@ -344,7 +364,7 @@ class FeedService:
             )
             if existing is not None:
                 return existing
-            await self._check_pending_ceiling()
+            await self._check_pending_ceiling(node_id)
             self._check_propose_rate(node_id)
             action_payload = proposal.action_payload.model_dump(mode="python")
             try:

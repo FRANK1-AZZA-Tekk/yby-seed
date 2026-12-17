@@ -57,6 +57,7 @@ async def test_pending_ceiling_returns_429(tmp_path: Path) -> None:
         propose_rate_limit=50,
         propose_global_rate_limit=50,
         propose_max_pending=2,
+        propose_max_pending_per_node=2,
     )
     await service.ensure_ready()
     await service.ingest_propose_mqtt(_topic("twatch-s3"), _body("p1"))

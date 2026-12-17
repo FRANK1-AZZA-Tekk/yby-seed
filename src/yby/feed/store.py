@@ -170,18 +170,36 @@ class FeedStore:
     ) -> list[FeedItem]:
         return await asyncio.to_thread(self._list_sync, limit=limit, status=status)
 
-    def _count_sync(self, status: FeedItemStatus | None = None) -> int:
+    def _count_sync(
+        self,
+        status: FeedItemStatus | None = None,
+        *,
+        source_node: str | None = None,
+    ) -> int:
         query = "SELECT COUNT(*) FROM feed_items"
         params: list[Any] = []
+        clauses: list[str] = []
         if status is not None:
-            query += " WHERE status = ?"
+            clauses.append("status = ?")
             params.append(status)
+        if source_node is not None:
+            clauses.append("source_node = ?")
+            params.append(source_node)
+        if clauses:
+            query += " WHERE " + " AND ".join(clauses)
         with self._connect() as conn:
             row = conn.execute(query, params).fetchone()
         return int(row[0]) if row else 0
 
-    async def count(self, status: FeedItemStatus | None = None) -> int:
-        return await asyncio.to_thread(self._count_sync, status)
+    async def count(
+        self,
+        status: FeedItemStatus | None = None,
+        *,
+        source_node: str | None = None,
+    ) -> int:
+        return await asyncio.to_thread(
+            self._count_sync, status, source_node=source_node
+        )
 
     def _update_sync(
         self,
