@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import re
+import sqlite3
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -344,17 +345,27 @@ class FeedService:
             await self._check_pending_ceiling()
             self._check_propose_rate(node_id)
             action_payload = proposal.action_payload.model_dump(mode="python")
-            return await self.create_item(
-                FeedItemCreate(
-                    source_node=node_id,  # type: ignore[arg-type]
-                    category=proposal.category,
-                    summary=proposal.summary,
-                    action_payload=action_payload,
-                    status="pending",
-                    topic=topic,
+            try:
+                return await self.create_item(
+                    FeedItemCreate(
+                        source_node=node_id,  # type: ignore[arg-type]
+                        category=proposal.category,
+                        summary=proposal.summary,
+                        action_payload=action_payload,
+                        status="pending",
+                        topic=topic,
+                        idempotency_key=proposal.idempotency_key,
+                    )
+                )
+            except sqlite3.IntegrityError:
+                # Corrida: outro propose gravou a mesma (node, key).
+                raced = await self.store.get_by_idempotency(
+                    source_node=node_id,
                     idempotency_key=proposal.idempotency_key,
                 )
-            )
+                if raced is not None:
+                    return raced
+                raise
         except FeedServiceError as exc:
             self._log_propose_reject(
                 node_id=node_id, size=size, code=exc.status_code, exc=exc
