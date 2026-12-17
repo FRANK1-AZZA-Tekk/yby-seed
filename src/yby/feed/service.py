@@ -272,6 +272,24 @@ class FeedService:
                 status_code=429,
             )
 
+    def _log_propose_reject(
+        self,
+        *,
+        node_id: str | None,
+        size: int,
+        code: int,
+        exc: BaseException,
+    ) -> None:
+        """Registra rejeição sem payload nem str(exc)."""
+
+        logger.warning(
+            "MQTT propose descartado type=%s node_id=%s size=%s code=%s",
+            type(exc).__name__,
+            node_id or "-",
+            size,
+            code,
+        )
+
     async def ingest_propose_mqtt(
         self, topic: str, payload: str | bytes
     ) -> FeedItem:
@@ -280,10 +298,13 @@ class FeedService:
         Nunca aprova/dispensa/reverte. Campos de aprovação/status → rejeição.
         """
 
+        node_id: str | None = None
+        size = 0
         try:
-            node_id = self._parse_propose_node(topic)
             raw = payload.decode("utf-8") if isinstance(payload, bytes) else payload
-            if len(raw.encode("utf-8")) > self.propose_max_bytes:
+            size = len(raw.encode("utf-8"))
+            node_id = self._parse_propose_node(topic)
+            if size > self.propose_max_bytes:
                 raise FeedServiceError(
                     f"payload propose excede teto de {self.propose_max_bytes} bytes",
                     status_code=422,
@@ -329,12 +350,14 @@ class FeedService:
                 )
             )
         except FeedServiceError as exc:
-            logger.warning("MQTT propose descartado (%s): %s", topic, exc.detail)
+            self._log_propose_reject(
+                node_id=node_id, size=size, code=exc.status_code, exc=exc
+            )
             raise
         except Exception as exc:  # noqa: BLE001
-            logger.warning("MQTT propose inválido (%s): %s", topic, exc)
+            self._log_propose_reject(node_id=node_id, size=size, code=422, exc=exc)
             raise FeedServiceError(
-                f"propose inválido: {exc}",
+                "propose inválido",
                 status_code=422,
             ) from exc
 
