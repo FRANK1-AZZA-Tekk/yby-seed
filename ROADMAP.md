@@ -155,6 +155,14 @@ Trilha prática para levar o YBY SEED de **CLI local confiável** a **agentes pr
 
 Itens são **issues futuras** no sentido de planejamento; não implicam código neste PR. Prioridade: **P0** essencial próximo MVP agente → **P3** futuro YBY.
 
+Pendentes (origem #222; sem aceite por item — não iniciar):
+
+- **R6** — mapa canônico de routing (`ask` SoT vs malha D15)
+- **R7** — renome/disclaimer glass → contracts/sim
+- **R8** — portas Compose vs app + `mqtt_http_url` (SoT em yby-core)
+- **R9** — reclassificar risco LOW com side-effects (HITL; SoT em yby-core)
+- **R11** — sync tokens docs↔SPA (sem Style Dictionary)
+
 ### P0 — essencial para o próximo MVP agente
 
 | Título | Objetivo | Critério de aceite | Dependências | Risco de segurança |
