@@ -345,6 +345,8 @@ ask "ping" → exit 1; notice: Ollama falhou… Nuvem não é acionada automatic
 
 ## Índice de camadas sem seção própria
 
+Arquivo histórico: [SEED-LAYER-AUDIT](archive/historical/SEED-LAYER-AUDIT.md) (PR #224 / `7e2259c`, HEAD auditado `a42d03c`) — backlog R0–R5 parcialmente superado.
+
 PRs integrados em `main` após o checklist consolidado (#128); o registro de cada um está no próprio PR. Dados de `gh pr list --state merged` (2026-11-26); título conforme o GitHub.
 
 | PR | Merge | SHA | Título |

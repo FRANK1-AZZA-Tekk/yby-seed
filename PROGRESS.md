@@ -4,21 +4,21 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-16 (Agent Feed + extensões plugáveis). **Branch:** `cursor/yby-agent-feed-extensions-473c` (rebase local sobre `main` @ `760d0da`, já com #226/#223).
+**Atualizado:** 2026-12-17. **Base:** `main` @ `95b135a` (merge do #230).
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | Adaptar padrões Taku OS (Feed / skills / plugins / models / harnesses) ao YBY offline-first. |
-| **Branch** | `cursor/yby-agent-feed-extensions-473c` |
-| **Validação local** | `pytest` nos testes novos + `make doctor` / `make lint` / `make test`. |
-| **Entrega** | `src/yby/feed`, `src/yby/extensions`, catálogos `plugins/` `models/` `harnesses/`, skill `system-intent-control`, UI C-FEED (U0), docs em `docs/architecture/yby-agent-feed-and-plugins.md`. |
-| **Pendência real** | Merge do PR; smoke com Mosquitto real no PC Hub (opcional). |
-| **Próxima sugerida** | Ligar ingestão MQTT subscribe `yby/feed/#` ao broker do host; perfis LiteLLM ↔ `models/*.yaml`. |
+| **Tarefa desta linha** | Sincronizar docs de estado (Lote D) após o Feed MQTT (#230). |
+| **Branch** | `docs/state-sync-d1` (só documentação). |
+| **Entrou em `main`** | #223 voice/vision endurecido; #225 R0 verdade documental; #226 GPU fail-closed; #228 Agent Feed + extensões; #230 MQTT propose sobre `FeedService` (R2 + C1–C8). |
+| **Validação** | CI do #230 verde (head `18a0e4e`); smokes do núcleo ainda no PC Hub. |
+| **Pendências reais** | (1) Smokes Ollama e OpenRouter no PC Hub (checklist abaixo). (2) Subscribe real `yby/feed/#` no Mosquitto do host (broker auth/ACL fora de loopback). (3) Alinhar LiteLLM ↔ `models/*.yaml` sem inventar runtime. |
+| **Próxima etapa** | Decisão do dono sobre admissão formal de Feed/extensões ([LAYER_ADMISSION](docs/LAYER_ADMISSION.md)); depois smoke Feed no hub ou smokes do núcleo. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
 ## Checklist de aceite do núcleo (consolidado)
 
-**Base documentada:** `main` @ `760d0da` (pós #225 R0, #226 GPU/fail-closed, #223 voice/vision). Itens verificados em ondas anteriores; camadas no [índice do histórico](docs/HISTORY.md#índice-de-camadas-sem-seção-própria).
+**Base documentada:** `main` @ `95b135a` (pós #225 R0, #226 GPU/fail-closed, #223 voice/vision, #228 Feed/extensões, #230 MQTT propose). Itens verificados em ondas anteriores; camadas no [índice do histórico](docs/HISTORY.md#índice-de-camadas-sem-seção-própria).
 
 ### Verificado (sem provedor real)
 

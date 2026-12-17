@@ -22,11 +22,31 @@ Toda camada nova ou expansão segue a [política de admissão de camadas](docs/L
 - **Fora do v1:** mobile e firmware ([docs/archive/FORA-DO-V1.md](docs/archive/FORA-DO-V1.md)).
 - **No disco, fora do `ask` hoje:** `src/agents/`, `src/rag/`, `src/gateway/`, [skills/](skills/) — evolução via fases 3+ e trilha abaixo, sem quebrar o núcleo.
 
+## Estado do v1
+
+Definição de **pronto** (aceite do dono no PC Hub + gates no SHA atual):
+
+1. Smokes do núcleo (Ollama local + OpenRouter com confirmação) em [PROGRESS.md](PROGRESS.md).
+2. `agent_loop` endurecido (portão de conclusão, anti-repetição, backup recuperável) e política fail-closed.
+3. Segurança do Feed propose (schema estrito, rates, idempotência, tetos pending, logs sem payload) + auth HTTP.
+4. Segurança do repo: threat model OWASP ASI01–ASI10, pip-audit/Dependabot e SECURITY.md revisado (Lote C).
+5. Docs de estado alinhados (`PROGRESS`, este roadmap, [LAYER_ADMISSION](docs/LAYER_ADMISSION.md)).
+6. Tag de release só após smokes + decisão explícita do dono.
+
+Camadas novas (código em `main` @ `95b135a`; admissão formal ainda é decisão do dono):
+
+| Camada | Status |
+|---|---|
+| **Agent Feed** (`src/yby/feed`, MQTT `yby/feed/#`, #228/#230) | Código ativo fora do `ask`; ficha em `proposta` |
+| **Extensões / system intent** (`src/yby/extensions`, catálogos `plugins/` `models/` `harnesses/`) | Contrato versionado; ficha em `proposta` |
+| **Malha D15** | Admitida; aceite em hardware real pendente |
+| **Contrato do enxame físico** (#227) | PR aberto, fora da main; escopo v1 = decisão do dono |
+
 ---
 
 ## AI Agents Developer Track
 
-Trilha prática para levar o YBY SEED de **CLI local confiável** a **agentes production-ready no PC Hub**, respeitando local-first (D3, D4, D12), porta de comandos (D10), dry-run de skills (D6) e separação de repositórios (D7). Ordem recomendada: concluir estabilização da **fase P** em paralelo às fases A–B; fases C–D assumem fase P aceita ([docs/PHASE-P.md](docs/PHASE-P.md)).
+Trilha prática para levar o YBY SEED de **CLI local confiável** a **agentes production-ready no PC Hub**, respeitando local-first (D3, D4, D12), porta de comandos (D10), dry-run de skills (D6) e separação de repositórios (D7). Ordem recomendada: concluir estabilização da **fase P** e o **v1** acima antes das fases B–D; fases B–D são **pós-v1** (assumem fase P aceita — [docs/PHASE-P.md](docs/PHASE-P.md)).
 
 ### Fase A — Fundamentos operacionais
 
@@ -42,7 +62,7 @@ Trilha prática para levar o YBY SEED de **CLI local confiável** a **agentes pr
 | **Riscos e salvaguardas** | Execução acidental de shell → usar só `gate`/`run` e allowlist ([config/safety-allowlist.txt](config/safety-allowlist.txt)); vazar chave → só `.env`; confiar no LLM → validar saída sempre. |
 | **Relação YBY** | Base para entender [src/engine](src/engine) (`ask`, cache, [routing](src/engine/routing.py)), CLI [yby.py](yby.py) e cultura de testes do CI. |
 
-### Fase B — Agente funcional
+### Fase B — Agente funcional (pós-v1)
 
 | Campo | Conteúdo |
 |---|---|
@@ -56,7 +76,7 @@ Trilha prática para levar o YBY SEED de **CLI local confiável** a **agentes pr
 | **Riscos e salvaguardas** | RAG sem metadados → exigir chunk + metadado obrigatório; alucinação → citação ou abstinência; escrita no vault → tratar como ação sensível (D10). |
 | **Relação YBY** | [src/memory](src/memory) (`note`/`recall`), [src/safety](src/safety) + [src/actions](src/actions), skills em [skills/](skills/) (dry-run D6), planejamento legado em `src/agents/`. |
 
-### Fase C — Produção segura
+### Fase C — Produção segura (pós-v1)
 
 | Campo | Conteúdo |
 |---|---|
@@ -70,7 +90,7 @@ Trilha prática para levar o YBY SEED de **CLI local confiável** a **agentes pr
 | **Riscos e salvaguardas** | MCP com privilégio alto → uma capability por server; dados sensíveis → local por padrão; demo exposta → sem bind público; LiteLLM → budget em config, chaves só em `.env`. |
 | **Relação YBY** | [src/platform](src/platform) (hub), gateway/token, `ast_guard`, LiteLLM como proxy **opcional**, testes `test_gateway_auth`, `test_ast_guard`, `test_cloud_usage_log`. |
 
-### Fase D — Especialização YBY
+### Fase D — Especialização YBY (pós-v1)
 
 | Campo | Conteúdo |
 |---|---|
@@ -136,6 +156,14 @@ Trilha prática para levar o YBY SEED de **CLI local confiável** a **agentes pr
 ## Backlog priorizado
 
 Itens são **issues futuras** no sentido de planejamento; não implicam código neste PR. Prioridade: **P0** essencial próximo MVP agente → **P3** futuro YBY.
+
+Pendentes (origem #222; sem aceite por item — não iniciar):
+
+- **R6** — mapa canônico de routing (`ask` SoT vs malha D15) — pendente no seed: falta tabela única de rotas ask x malha D15
+- **R7** — renome/disclaimer glass → contracts/sim — não verificado: confirmar se o rename glass ainda está incompleto, antes de implementar
+- **R8** — portas Compose vs app + `mqtt_http_url` — fora do escopo do seed (D7); fonte em yby-core
+- **R9** — reclassificar risco LOW com side-effects (HITL) — fora do escopo do seed (D7); fonte em yby-core
+- **R11** — sync tokens docs↔SPA (sem Style Dictionary) — não verificado: confirmar se o sync de tokens docs-SPA ainda está incompleto, antes de implementar
 
 ### P0 — essencial para o próximo MVP agente
 
