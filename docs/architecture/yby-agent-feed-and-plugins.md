@@ -32,8 +32,10 @@ Sob **`offline_strict=true`**, qualquer manifesto com `offline_safe=false` (ou p
 ### MQTT
 
 - Prefixo: `yby/feed/#`
-- Publicação a cada criação/atualização de card (QoS 1).
-- Ingestão: `FeedService.ingest_mqtt_payload(topic, payload)`.
+- Saída: projeção compacta em `yby/feed/card/<id>` + resumo `yby/feed/pending`.
+- Entrada (propostas): `yby/feed/propose/<node_id>` → sempre card `pending` via `FeedService` (MQTT não aprova).
+- Ingestão legada/HTTP: `FeedService.ingest_mqtt_payload(topic, payload)`.
+- **Broker:** fora de loopback (`127.0.0.1` / `::1`), o Mosquitto (ou equivalente) **deve** exigir autenticação e ACL nos tópicos `yby/feed/#`. O Agent Feed valida schema/allowlist no hub, mas **não substitui** a autenticação/ACL do broker.
 
 ### HTTP (FastAPI)
 

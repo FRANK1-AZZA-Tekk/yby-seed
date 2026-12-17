@@ -10,6 +10,7 @@ Paths estáveis na raiz de `scripts/` (Makefile, CI, units systemd e allowlist d
 | Hub / backup | `install-hub-service.sh`, `yby-hub.service`, `backup-vault.sh`, `yby-vault-backup.*` | Platform D9 |
 | CI | `pr_auto_review.py` | workflow PR Review |
 | Demos / legado | `glass_sim.py`, `setup-dev.sh` | Glass offline; setup antigo |
+| Agent Feed | `simulate_yby_feed_mqtt.py` | Piloto MQTT propose→approve→revert (`--pilot`, offline) |
 
 Espelho do unit do hub também em `deploy/systemd/` (teste phase-p exige sync). SoT de instalação: **este** diretório.
 

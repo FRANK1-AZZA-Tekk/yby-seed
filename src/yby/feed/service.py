@@ -4,26 +4,70 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
+import re
+import sqlite3
+import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from pydantic import ValidationError
+
 from src.yby.audio.mqtt_bus import InMemoryMqttBus, MqttPublisher
 from src.yby.extensions.intent_control import IntentControlError, SystemIntentController
-from src.yby.feed.schemas import FeedEventIn, FeedItem, FeedItemCreate
+from src.yby.feed.schemas import (
+    FEED_PROPOSE_MAX_BYTES,
+    FeedEventIn,
+    FeedItem,
+    FeedItemCreate,
+    FeedProposeDepthError,
+    FeedProposeIn,
+    find_forbidden_feed_keys,
+)
 from src.yby.feed.store import FeedStore
+from src.yby.feed.views import compact_card_json
 
 FEED_MQTT_PREFIX = "yby/feed"
+FEED_MQTT_CARD_PREFIX = f"{FEED_MQTT_PREFIX}/card"
+FEED_MQTT_PENDING_TOPIC = f"{FEED_MQTT_PREFIX}/pending"
+FEED_MQTT_PROPOSE_PREFIX = f"{FEED_MQTT_PREFIX}/propose"
+_CARD_TOPIC_RE = re.compile(rf"^{re.escape(FEED_MQTT_CARD_PREFIX)}/[A-Za-z0-9_-]+$")
+_PROPOSE_TOPIC_RE = re.compile(
+    rf"^{re.escape(FEED_MQTT_PROPOSE_PREFIX)}/([a-z0-9][a-z0-9-]{{0,31}})$"
+)
+_PENDING_STATUSES = frozenset({"pending", "awaiting_approval"})
+_VALID_SOURCE_NODES: frozenset[str] = frozenset(
+    {
+        "pc-hub",
+        "xiaomi-12",
+        "cybertupa",
+        "twatch-s3",
+        "yby-glass",
+        "moto-edge-30",
+        "system",
+    }
+)
 ActionHandler = Callable[[FeedItem], Awaitable[dict[str, Any]]]
 
 # Decisão do servidor — cliente NÃO controla requires_approval.
 # system_intent nunca entra aqui (HITL sempre obrigatório).
 ACTIONS_WITHOUT_APPROVAL: frozenset[str] = frozenset({"noop"})
 
+logger = logging.getLogger(__name__)
+
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def is_allowed_feed_publish_topic(topic: str) -> bool:
+    """Allowlist fechada de tópicos de *saída* do Feed."""
+
+    if topic == FEED_MQTT_PENDING_TOPIC:
+        return True
+    return _CARD_TOPIC_RE.fullmatch(topic) is not None
 
 
 class FeedServiceError(RuntimeError):
@@ -66,6 +110,12 @@ class FeedService:
         mqtt_bus: MqttPublisher | None = None,
         intent: SystemIntentController | None = None,
         action_handlers: dict[str, ActionHandler] | None = None,
+        propose_rate_limit: int = 30,
+        propose_global_rate_limit: int = 120,
+        propose_rate_window_s: float = 60.0,
+        propose_max_bytes: int = FEED_PROPOSE_MAX_BYTES,
+        propose_max_pending: int = 200,
+        propose_max_pending_per_node: int = 50,
     ) -> None:
         if store is not None:
             self.store = store
@@ -77,6 +127,19 @@ class FeedService:
         self._handlers: dict[str, ActionHandler] = action_handlers or {}
         self._subscribers: list[asyncio.Queue[FeedItem]] = []
         self._bg_tasks: set[asyncio.Task[Any]] = set()
+        self.propose_rate_limit = max(1, propose_rate_limit)
+        self.propose_global_rate_limit = max(1, propose_global_rate_limit)
+        self.propose_rate_window_s = max(0.1, propose_rate_window_s)
+        self.propose_max_bytes = max(64, propose_max_bytes)
+        self.propose_max_pending = max(1, propose_max_pending)
+        per_node = max(1, propose_max_pending_per_node)
+        if per_node > self.propose_max_pending:
+            raise ValueError(
+                "propose_max_pending_per_node deve ser <= propose_max_pending"
+            )
+        self.propose_max_pending_per_node = per_node
+        self._propose_hits: dict[str, list[float]] = {}
+        self._propose_global_hits: list[float] = []
         self._register_default_handlers()
 
     def _register_default_handlers(self) -> None:
@@ -107,10 +170,31 @@ class FeedService:
         for queue in dead:
             self.unsubscribe(queue)
 
+    async def _safe_publish(self, topic: str, payload: str) -> None:
+        if not is_allowed_feed_publish_topic(topic):
+            logger.warning("tópico MQTT fora da allowlist ignorado: %s", topic)
+            return
+        try:
+            await self.mqtt_bus.publish(topic, payload, qos=1)
+        except Exception as exc:  # noqa: BLE001 — falha de broker não quebra a API
+            logger.warning("MQTT feed publish falhou (%s): %s", topic, exc)
+
+    async def _publish_pending_summary(self) -> None:
+        items, total = await self.list_items(limit=50)
+        pending_ids = [it.id for it in items if it.status in _PENDING_STATUSES]
+        payload = json.dumps(
+            {"count": len(pending_ids), "ids": pending_ids, "listed_total": total},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        await self._safe_publish(FEED_MQTT_PENDING_TOPIC, payload)
+
     async def _publish_mqtt(self, item: FeedItem) -> None:
-        topic = f"{FEED_MQTT_PREFIX}/{item.category}/{item.id}"
-        payload = item.model_dump(mode="json")
-        await self.mqtt_bus.publish(topic, json.dumps(payload, ensure_ascii=False), qos=1)
+        """Projeção compacta em `yby/feed/card/<id>` + resumo de pendentes."""
+
+        topic = f"{FEED_MQTT_CARD_PREFIX}/{item.id}"
+        await self._safe_publish(topic, compact_card_json(item))
+        await self._publish_pending_summary()
 
     async def create_item(self, body: FeedItemCreate) -> FeedItem:
         payload = dict(body.action_payload or {})
@@ -123,6 +207,7 @@ class FeedService:
             status=body.status,
             topic=body.topic,
             timestamp=_utc_now(),
+            idempotency_key=body.idempotency_key,
         )
         await self.store.insert(item)
         await self._publish_mqtt(item)
@@ -151,6 +236,188 @@ class FeedService:
         data.setdefault("topic", topic)
         event = FeedEventIn.model_validate(data)
         return await self.ingest_event(event)
+
+    def _parse_propose_node(self, topic: str) -> str:
+        match = _PROPOSE_TOPIC_RE.fullmatch(topic)
+        if match is None:
+            raise FeedServiceError(
+                f"tópico propose fora da allowlist: {topic!r}",
+                status_code=422,
+            )
+        node_id = match.group(1)
+        if node_id not in _VALID_SOURCE_NODES:
+            raise FeedServiceError(
+                f"node_id propose desconhecido: {node_id!r}",
+                status_code=422,
+            )
+        return node_id
+
+    def _check_propose_rate(self, node_id: str) -> None:
+        # Monotonic: NTP/wall clock não reinicia a janela de taxa.
+        now = time.monotonic()
+        window_start = now - self.propose_rate_window_s
+        hits = [t for t in self._propose_hits.get(node_id, []) if t >= window_start]
+        if len(hits) >= self.propose_rate_limit:
+            self._propose_hits[node_id] = hits
+            raise FeedServiceError(
+                f"rate limit propose excedido para nó {node_id}",
+                status_code=429,
+            )
+        global_hits = [t for t in self._propose_global_hits if t >= window_start]
+        if len(global_hits) >= self.propose_global_rate_limit:
+            self._propose_global_hits = global_hits
+            raise FeedServiceError(
+                "rate limit propose global excedido na janela",
+                status_code=429,
+            )
+        hits.append(now)
+        self._propose_hits[node_id] = hits
+        global_hits.append(now)
+        self._propose_global_hits = global_hits
+
+    async def _check_pending_ceiling(self, node_id: str) -> None:
+        pending_node = await self.store.count(
+            status="pending", source_node=node_id
+        )
+        awaiting_node = await self.store.count(
+            status="awaiting_approval", source_node=node_id
+        )
+        open_node = pending_node + awaiting_node
+        if open_node >= self.propose_max_pending_per_node:
+            raise FeedServiceError(
+                f"teto de cards pending do nó {node_id} excedido "
+                f"({open_node}>={self.propose_max_pending_per_node})",
+                status_code=429,
+            )
+        pending = await self.store.count(status="pending")
+        awaiting = await self.store.count(status="awaiting_approval")
+        total_open = pending + awaiting
+        if total_open >= self.propose_max_pending:
+            raise FeedServiceError(
+                f"teto de cards pending excedido ({total_open}>={self.propose_max_pending})",
+                status_code=429,
+            )
+
+    def _log_propose_reject(
+        self,
+        *,
+        node_id: str | None,
+        size: int,
+        code: int,
+        exc: BaseException,
+    ) -> None:
+        """Registra rejeição sem payload nem str(exc)."""
+
+        logger.warning(
+            "MQTT propose descartado type=%s node_id=%s size=%s code=%s",
+            type(exc).__name__,
+            node_id or "-",
+            size,
+            code,
+        )
+
+    async def ingest_propose_mqtt(
+        self, topic: str, payload: str | bytes
+    ) -> FeedItem:
+        """Ponte MQTT → `create_item` como PROPOSTA pendente.
+
+        Nunca aprova/dispensa/reverte. Campos de aprovação/status → rejeição.
+        """
+
+        node_id: str | None = None
+        size = 0
+        try:
+            raw = payload.decode("utf-8") if isinstance(payload, bytes) else payload
+            size = len(raw.encode("utf-8"))
+            node_id = self._parse_propose_node(topic)
+            if size > self.propose_max_bytes:
+                raise FeedServiceError(
+                    f"payload propose excede teto de {self.propose_max_bytes} bytes",
+                    status_code=422,
+                )
+            data = json.loads(raw)
+            if not isinstance(data, dict):
+                raise FeedServiceError(
+                    "payload propose deve ser objeto JSON",
+                    status_code=422,
+                )
+            try:
+                forbidden_paths = find_forbidden_feed_keys(data)
+            except FeedProposeDepthError as exc:
+                raise FeedServiceError(str(exc), status_code=422) from exc
+            if forbidden_paths:
+                raise FeedServiceError(
+                    "propose rejeitado: campos proibidos "
+                    + ",".join(forbidden_paths),
+                    status_code=422,
+                )
+            proposal = FeedProposeIn.model_validate(data)
+            action_name = proposal.action_payload.action
+            if action_name not in self._handlers:
+                raise FeedServiceError(
+                    f"ação desconhecida rejeitada na entrada: {action_name}",
+                    status_code=422,
+                )
+            existing = await self.store.get_by_idempotency(
+                source_node=node_id,
+                idempotency_key=proposal.idempotency_key,
+            )
+            if existing is not None:
+                return existing
+            await self._check_pending_ceiling(node_id)
+            self._check_propose_rate(node_id)
+            action_payload = proposal.action_payload.model_dump(mode="python")
+            try:
+                return await self.create_item(
+                    FeedItemCreate(
+                        source_node=node_id,  # type: ignore[arg-type]
+                        category=proposal.category,
+                        summary=proposal.summary,
+                        action_payload=action_payload,
+                        status="pending",
+                        topic=topic,
+                        idempotency_key=proposal.idempotency_key,
+                    )
+                )
+            except sqlite3.IntegrityError:
+                # Corrida: outro propose gravou a mesma (node, key).
+                raced = await self.store.get_by_idempotency(
+                    source_node=node_id,
+                    idempotency_key=proposal.idempotency_key,
+                )
+                if raced is not None:
+                    return raced
+                raise
+        except FeedServiceError as exc:
+            self._log_propose_reject(
+                node_id=node_id, size=size, code=exc.status_code, exc=exc
+            )
+            raise
+        except FeedProposeDepthError as exc:
+            mapped = FeedServiceError(str(exc), status_code=422)
+            self._log_propose_reject(node_id=node_id, size=size, code=422, exc=mapped)
+            raise mapped from exc
+        except ValidationError as exc:
+            # Motivo explícito só com loc/tipo — sem input/valores do payload.
+            parts: list[str] = []
+            for err in exc.errors():
+                loc = ".".join(str(x) for x in err.get("loc", ()))
+                typ = str(err.get("type") or "invalid")
+                parts.append(f"{loc}:{typ}" if loc else typ)
+            mapped = FeedServiceError(
+                "propose rejeitado: schema " + (",".join(parts) or "invalid"),
+                status_code=422,
+            )
+            self._log_propose_reject(
+                node_id=node_id, size=size, code=422, exc=mapped
+            )
+            raise mapped from exc
+        except Exception as exc:  # noqa: BLE001
+            self._log_propose_reject(node_id=node_id, size=size, code=422, exc=exc)
+            raise FeedServiceError(
+                "propose inválido",
+                status_code=422,
+            ) from exc
 
     async def list_items(
         self,
@@ -209,6 +476,7 @@ class FeedService:
                 result={"error": str(exc)},
             )
             assert failed is not None
+            await self._publish_mqtt(failed)
             await self._broadcast(failed)
             return failed
 
