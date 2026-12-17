@@ -118,6 +118,11 @@ _FEED_PROPOSE_FORBIDDEN_NORMALIZED: frozenset[str] = frozenset(
     }
 )
 FEED_PROPOSE_MAX_BYTES = 2048
+FEED_PROPOSE_MAX_DEPTH = 64
+
+
+class FeedProposeDepthError(ValueError):
+    """JSON do propose excede o teto de profundidade do walker."""
 
 
 def normalize_feed_key(key: str) -> str:
@@ -126,9 +131,22 @@ def normalize_feed_key(key: str) -> str:
     return re.sub(r"[_-]", "", str(key)).lower()
 
 
-def find_forbidden_feed_keys(value: Any, *, path: str = "$") -> list[str]:
-    """Varre o payload e lista caminhos com chaves de aprovação/estado."""
+def find_forbidden_feed_keys(
+    value: Any,
+    *,
+    path: str = "$",
+    _depth: int = 0,
+    max_depth: int = FEED_PROPOSE_MAX_DEPTH,
+) -> list[str]:
+    """Varre o payload e lista caminhos com chaves de aprovação/estado.
 
+    Levanta `FeedProposeDepthError` se a árvore passar de `max_depth`.
+    """
+
+    if _depth > max_depth:
+        raise FeedProposeDepthError(
+            f"propose rejeitado: profundidade excede {max_depth}"
+        )
     hits: list[str] = []
     if isinstance(value, dict):
         for key, child in value.items():
@@ -136,10 +154,21 @@ def find_forbidden_feed_keys(value: Any, *, path: str = "$") -> list[str]:
             child_path = f"{path}.{key}"
             if norm in _FEED_PROPOSE_FORBIDDEN_NORMALIZED:
                 hits.append(child_path)
-            hits.extend(find_forbidden_feed_keys(child, path=child_path))
+            hits.extend(
+                find_forbidden_feed_keys(
+                    child, path=child_path, _depth=_depth + 1, max_depth=max_depth
+                )
+            )
     elif isinstance(value, list):
         for idx, child in enumerate(value):
-            hits.extend(find_forbidden_feed_keys(child, path=f"{path}[{idx}]"))
+            hits.extend(
+                find_forbidden_feed_keys(
+                    child,
+                    path=f"{path}[{idx}]",
+                    _depth=_depth + 1,
+                    max_depth=max_depth,
+                )
+            )
     return hits
 
 

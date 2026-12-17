@@ -20,6 +20,7 @@ from src.yby.feed.schemas import (
     FeedEventIn,
     FeedItem,
     FeedItemCreate,
+    FeedProposeDepthError,
     FeedProposeIn,
     find_forbidden_feed_keys,
 )
@@ -317,7 +318,10 @@ class FeedService:
                     "payload propose deve ser objeto JSON",
                     status_code=422,
                 )
-            forbidden_paths = find_forbidden_feed_keys(data)
+            try:
+                forbidden_paths = find_forbidden_feed_keys(data)
+            except FeedProposeDepthError as exc:
+                raise FeedServiceError(str(exc), status_code=422) from exc
             if forbidden_paths:
                 raise FeedServiceError(
                     "propose rejeitado: campos proibidos "
@@ -356,6 +360,10 @@ class FeedService:
                 node_id=node_id, size=size, code=exc.status_code, exc=exc
             )
             raise
+        except FeedProposeDepthError as exc:
+            mapped = FeedServiceError(str(exc), status_code=422)
+            self._log_propose_reject(node_id=node_id, size=size, code=422, exc=mapped)
+            raise mapped from exc
         except ValidationError as exc:
             # Motivo explícito só com loc/tipo — sem input/valores do payload.
             parts: list[str] = []
