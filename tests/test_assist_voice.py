@@ -461,10 +461,11 @@ def _voice_turn(
     saida: list[str],
     falado: list[str],
     typed: str = "s",
+    utterance: str = "pedido",
 ) -> None:
     monkeypatch.setattr("src.assist.voice_loop.check_mic", lambda: (True, "ok"))
     monkeypatch.setattr("src.assist.voice_loop.check_stt", lambda: (True, "ok"))
-    transcripts = iter([TranscriptResult("pedido"), TranscriptResult("sair")])
+    transcripts = iter([TranscriptResult(utterance), TranscriptResult("sair")])
 
     def fake_record(config, **_k):  # noqa: ANN001
         path = tmp_path / "turno.wav"
@@ -647,9 +648,12 @@ def test_voz_falha_recusa_e_confirmacao_negada_falam_frase_fixa(
         _assert_terminal_completo(saida, sentinela)
         _assert_fala_sem_segredo(falado, sentinela)
         assert len(falado) == 1
-        assert falado[0] == "Não executei."
         frases.append(falado[0])
-    assert frases == ["Não executei.", "Não executei.", "Não executei."]
+    assert frases == [
+        "Não concluí. Veja o terminal.",
+        "Não executei.",
+        "Não executei.",
+    ]
 
 
 def test_voz_chat_e_clarify_falam_o_texto(
@@ -690,6 +694,106 @@ def test_fala_desconhecida_usa_frase_fixa() -> None:
     assert falado == "Feito."
     assert "SEGREDO-DESC-123" not in falado
     assert "[proposta:" not in falado
+
+
+def test_voz_rotina_parcial_nao_diz_que_nada_rodou(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rotina = "SEGREDO-ROT-123"
+    app_ok = "SEGREDO-APP-OK-123"
+    app_falha = "SEGREDO-APP-FALHA-123"
+    launches: list[tuple[str, ...]] = []
+    cfg = AssistConfig(
+        apps={app_ok: AppEntry(argv=("obsidian",))},
+        search_roots=(tmp_path / "docs",),
+        routines={
+            rotina: RoutineEntry(
+                aliases=("modo estudo",),
+                steps=(
+                    RoutineStep("app.open", {"name": app_ok}),
+                    RoutineStep("app.open", {"name": app_falha}),
+                ),
+            )
+        },
+        reminders_path=tmp_path / "r.json",
+        audit_log_path=tmp_path / "a.jsonl",
+        ollama_base_url="http://127.0.0.1:9",
+        ollama_timeout=1.0,
+    )
+    session = AssistSession(
+        config=cfg,
+        planner=None,
+        launcher=lambda argv: launches.append(tuple(argv)),
+    )
+    saida: list[str] = []
+    falado: list[str] = []
+    _voice_turn(
+        session,
+        tmp_path,
+        monkeypatch,
+        saida=saida,
+        falado=falado,
+        utterance="modo estudo",
+    )
+    assert launches == [("obsidian",)]
+    texto = "\n".join(saida)
+    assert rotina in texto
+    assert app_ok in texto
+    junto = "\n".join(falado)
+    assert falado == ["Rotina interrompida. Veja o terminal."]
+    assert "Não executei" not in junto
+    _assert_fala_sem_segredo(falado, rotina, app_ok, app_falha)
+
+
+def test_voz_excecao_fala_frase_neutra(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sentinela = "SEGREDO-EXC-123"
+
+    def boom(*_a, **_k):  # noqa: ANN001
+        raise RuntimeError(sentinela)
+
+    monkeypatch.setattr("src.assist.session.execute_proposal", boom)
+    session = AssistSession(
+        config=_cfg(tmp_path),
+        planner=ScriptedAssistPlanner(
+            [ToolProposal("app.open", {"name": "obsidian"}, "ollama")]
+        ),
+        launcher=lambda _argv: None,
+    )
+    saida: list[str] = []
+    falado: list[str] = []
+    _voice_turn(session, tmp_path, monkeypatch, saida=saida, falado=falado)
+    assert sentinela in "\n".join(saida)
+    assert "Erro na execução" in "\n".join(saida)
+    assert falado == ["Não concluí. Veja o terminal."]
+    _assert_fala_sem_segredo(falado, sentinela)
+
+
+def test_voz_ajuda_cancela_e_vazio_remetem_ao_terminal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.assist.voice_loop import speech_for_outcome
+
+    for utterance in ("ajuda", "cancela"):
+        session = AssistSession(config=_cfg(tmp_path), planner=None)
+        saida: list[str] = []
+        falado: list[str] = []
+        _voice_turn(
+            session,
+            tmp_path,
+            monkeypatch,
+            saida=saida,
+            falado=falado,
+            utterance=utterance,
+        )
+        assert falado == ["Veja o terminal."]
+        assert "[proposta:" not in "\n".join(falado)
+
+    vazio = AssistSession(config=_cfg(tmp_path)).handle("")
+    assert vazio.result is None
+    assert speech_for_outcome(vazio) == "Veja o terminal."
+    assert "[proposta:" not in speech_for_outcome(vazio)
 
 
 def test_timing_sem_conteudo() -> None:

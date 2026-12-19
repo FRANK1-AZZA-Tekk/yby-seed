@@ -20,7 +20,7 @@ Pressionar para falar: `record_until_enter` → `transcribe` → **mesma** `Assi
 
 - Confirmação de ação com efeito: a prévia aparece só no terminal (ação e alvo); a aprovação é digitada (`s`/`sim`). Fala, `confirmo` transcrito, silêncio ou ausência de TTY não autorizam. O microfone não é usado para confirmar. Passos de rotina com efeito pedem a própria confirmação; recusa interrompe o restante. Corrigir um lembrete agora exige recusar a prévia e fazer um novo pedido.
 - Falha de STT: nada executado; dá para continuar por texto no mesmo turno.
-- Falha de TTS depois da ação: imprime o estado real e **não** repete a ação. A fala diz só o estado; o detalhe fica no terminal.
+- Falha de TTS depois da ação: imprime o estado real e **não** repete a ação. A fala diz só o estado (`Feito.`, `Não executei.`, `Rotina interrompida. Veja o terminal.`, `Não concluí. Veja o terminal.`, `Veja o terminal.`, ou a contagem); o detalhe fica no terminal. `chat` e `clarify` falam o próprio texto.
 - Tempos (`stt` / `interpret` / `exec` / `tts`) só no stderr, sem conteúdo da fala.
 - Desempenho no PC Hub (primeira vs seguintes vs rotina sem Ollama): **pendente** até haver fone e modelo real — não marcar como aprovado.
 - PR futuro (só após medição): se a transcrição dominar, menor correção candidata é manter o `WhisperModel` vivo entre turnos (hoje cada `transcribe_detailed` instancia de novo). Medir antes/depois; **não** mudar modelo/`num_ctx`/aquecimento neste PR.

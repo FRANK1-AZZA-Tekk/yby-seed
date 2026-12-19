@@ -47,16 +47,35 @@ class VoiceLoopState:
 
 _FALA_FEITO = "Feito."
 _FALA_NAO = "Não executei."
+_FALA_PARCIAL = "Não concluí. Veja o terminal."
+_FALA_ROTINA = "Rotina interrompida. Veja o terminal."
+_FALA_TERMINAL = "Veja o terminal."
 _FALA_TEXTO = frozenset({"chat", "clarify"})
 _FALA_CONTAGEM = frozenset({"files.find", "vault.search"})
+_CONFIRMACAO_NEGADA = frozenset(
+    {"confirmação negada", "confirmação negada ou indisponível"}
+)
 
 
 def speech_for_outcome(outcome: TurnOutcome) -> str:
     """Texto falado: estado fixo. chat e clarify falam o próprio texto."""
 
     result = outcome.result
-    if result is None or not result.ok:
-        return _FALA_NAO
+    # TurnOutcome guarda a política em `policy`; não há campo `decision`.
+    decision = outcome.policy
+    if result is None:
+        if outcome.proposal is None:
+            return _FALA_TERMINAL
+        return _FALA_PARCIAL
+    if not result.ok:
+        if decision is not None and decision.action == "refuse":
+            return _FALA_NAO
+        if result.error in _CONFIRMACAO_NEGADA:
+            return _FALA_NAO
+        ran = result.data.get("ran")
+        if result.tool == "routine.run" and isinstance(ran, list) and ran:
+            return _FALA_ROTINA
+        return _FALA_PARCIAL
     if result.tool in _FALA_TEXTO:
         return result.narration
     if result.tool in _FALA_CONTAGEM:
@@ -66,7 +85,7 @@ def speech_for_outcome(outcome: TurnOutcome) -> str:
         return _FALA_FEITO
     if result.tool:
         return _FALA_FEITO
-    return _FALA_NAO
+    return _FALA_PARCIAL
 
 
 def format_timing_line(timing: TurnTiming) -> str:
