@@ -267,6 +267,7 @@ def test_voice_rotina_exige_confirmacao_por_passo_e_recusa_para(
         apps={
             "obsidian": AppEntry(argv=("obsidian",)),
             "notes": AppEntry(argv=("notes",)),
+            "calendar": AppEntry(argv=("calendar",)),
         },
         search_roots=cfg.search_roots,
         routines={
@@ -275,6 +276,7 @@ def test_voice_rotina_exige_confirmacao_por_passo_e_recusa_para(
                 steps=(
                     RoutineStep("app.open", {"name": "obsidian"}),
                     RoutineStep("app.open", {"name": "notes"}),
+                    RoutineStep("app.open", {"name": "calendar"}),
                 ),
             )
         },
@@ -300,6 +302,7 @@ def test_voice_rotina_exige_confirmacao_por_passo_e_recusa_para(
     assert launches == [("obsidian",)]
     assert out.result.data.get("ran") == ["app.open"]
     assert out.result.data.get("skipped") == ["app.open"]
+    assert str(out.result.data.get("failed", "")).startswith("app.open")
 
 
 def test_voice_leitura_nao_pede_confirmacao(tmp_path: Path) -> None:
@@ -415,7 +418,7 @@ def test_voice_politica_recusa_app_desconhecido(tmp_path: Path) -> None:
     assert out.result is not None and out.result.ok is False
     assert launches == []
     assert asked == []
-    assert out.decision is not None and out.decision.action == "refuse"
+    assert out.policy is not None and out.policy.action == "refuse"
 
 
 def test_tts_falha_nao_repete_acao(tmp_path: Path, monkeypatch) -> None:
@@ -502,7 +505,7 @@ def _assert_fala_sem_segredo(falado: list[str], *sentinelas: str) -> None:
 def test_voz_nao_fala_args_de_app_arquivo_vault_e_lembrete(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    app = "SEGREDO-APP-123"
+    app = "segredo-app-123"
     query = "SEGREDO-Q-123"
     vault_q = "SEGREDO-VAULT-123"
     lembrete = "SEGREDO-LEM-123"
@@ -573,6 +576,8 @@ def test_voz_nao_fala_args_de_app_arquivo_vault_e_lembrete(
         _assert_terminal_completo(saida, sentinela)
         extras = ("SEGREDO-NOTA-123",) if proposta.tool == "vault.search" else ()
         _assert_fala_sem_segredo(falado, sentinela, *extras)
+        if proposta.tool == "app.open":
+            assert launches == [("obsidian",)]
         if proposta.tool == "files.find":
             assert any("1" in t for t in falado)
 
@@ -699,9 +704,9 @@ def test_fala_desconhecida_usa_frase_fixa() -> None:
 def test_voz_rotina_parcial_nao_diz_que_nada_rodou(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    rotina = "SEGREDO-ROT-123"
-    app_ok = "SEGREDO-APP-OK-123"
-    app_falha = "SEGREDO-APP-FALHA-123"
+    rotina = "segredo-rot-123"
+    app_ok = "segredo-app-ok-123"
+    app_falha = "segredo-app-falha-123"
     launches: list[tuple[str, ...]] = []
     cfg = AssistConfig(
         apps={app_ok: AppEntry(argv=("obsidian",))},
