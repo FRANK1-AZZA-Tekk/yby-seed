@@ -45,6 +45,7 @@ class AssistSession:
     clock: Clock | None = None
     file_candidates: list[dict[str, str]] = field(default_factory=list)
     pending_reminder: dict[str, Any] | None = None
+    origin: str = "text"
 
     def startup_messages(self) -> list[str]:
         """Assist só cadastra; a entrega fica em `yby reminders once`."""
@@ -132,6 +133,7 @@ class AssistSession:
                 or ReminderStore(self.config.reminders_path),
                 clock=self.clock,
                 set_pending_reminder=_set_pending,
+                origin=self.origin,
             )
         except Exception as exc:  # noqa: BLE001 — isola falha de tool
             return TurnOutcome(

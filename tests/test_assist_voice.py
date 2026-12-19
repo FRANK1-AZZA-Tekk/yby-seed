@@ -110,8 +110,44 @@ def test_voice_o_segundo_seleciona_nao_abre(tmp_path: Path, monkeypatch) -> None
     assert any("Não abri" in t for t in spoken)
 
 
-def test_voice_cancela_nao_confirma_lembrete(tmp_path: Path) -> None:
+def _typed_confirm(
+    *,
+    answer: str | BaseException,
+    tty: bool = True,
+    spoken: list[str] | None = None,
+    recorded: list[str] | None = None,
+    shown: list[str] | None = None,
+) -> VoiceConfirm:
+    def fake_record(config, **_k):  # noqa: ANN001
+        if recorded is not None:
+            recorded.append("mic")
+        raise AssertionError("microfone não deve confirmar ação com efeito")
+
+    def fake_speak(text: str, _cfg):  # noqa: ANN001
+        if spoken is not None:
+            spoken.append(text)
+        return None
+
+    def fake_input(_prompt: str = "") -> str:
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
+
+    return VoiceConfirm(
+        config=_vcfg(),
+        state=VoiceLoopState(),
+        input_fn=fake_input,
+        output_fn=(shown.append if shown is not None else (lambda _m: None)),
+        record_fn=fake_record,
+        speak_fn=fake_speak,
+        tty_fn=lambda: tty,
+    )
+
+
+def test_voice_fala_sim_nao_autoriza_lembrete(tmp_path: Path) -> None:
     store = ReminderStore(tmp_path / "r.json")
+    spoken: list[str] = []
+    recorded: list[str] = []
     session = AssistSession(
         config=_cfg(tmp_path),
         planner=ScriptedAssistPlanner(
@@ -129,33 +165,23 @@ def test_voice_cancela_nao_confirma_lembrete(tmp_path: Path) -> None:
             ]
         ),
         reminder_store=store,
-        confirm_fn=lambda _m: True,  # substituído pelo VoiceConfirm
+        origin="voice",
+        confirm_fn=_typed_confirm(
+            answer="confirmo",
+            spoken=spoken,
+            recorded=recorded,
+        ),
     )
-    state = VoiceLoopState()
-    replies = iter([TranscriptResult("cancela")])
-
-    def fake_record(config, **_k):  # noqa: ANN001
-        p = tmp_path / "c.wav"
-        p.write_bytes(b"x")
-        return p
-
-    confirm = VoiceConfirm(
-        config=_vcfg(),
-        state=state,
-        record_fn=fake_record,
-        transcribe_fn=lambda *_a, **_k: next(replies),
-        speak_fn=lambda *_a, **_k: None,
-        output_fn=lambda _m: None,
-    )
-    session.confirm_fn = confirm
     out = session.handle("lembrete")
-    assert out.result is not None
-    assert out.result.ok is False
+    assert out.result is not None and out.result.ok is False
     assert store.load() == []
+    assert recorded == []
+    assert spoken == []
 
 
-def test_voice_correcao_horario_nova_previa(tmp_path: Path) -> None:
+def test_voice_cancela_nao_confirma_lembrete(tmp_path: Path) -> None:
     store = ReminderStore(tmp_path / "r.json")
+    recorded: list[str] = []
     session = AssistSession(
         config=_cfg(tmp_path),
         planner=ScriptedAssistPlanner(
@@ -169,55 +195,212 @@ def test_voice_correcao_horario_nova_previa(tmp_path: Path) -> None:
                         "tz": "UTC",
                     },
                     "ollama",
-                ),
-                ToolProposal(
-                    "reminder.create",
-                    {
-                        "text": "estudar",
-                        "date": "2026-12-01",
-                        "time": "14:00",
-                        "tz": "UTC",
-                    },
-                    "ollama",
-                ),
+                )
             ]
         ),
         reminder_store=store,
-        confirm_fn=lambda _m: True,
+        origin="voice",
+        confirm_fn=_typed_confirm(answer="n", recorded=recorded),
     )
-    state = VoiceLoopState()
-    # 1ª confirmação: corrige hora; 2ª: sim
-    replies = iter(
-        [
-            TranscriptResult("muda para 14:00"),
-            TranscriptResult("sim"),
-        ]
-    )
+    out = session.handle("lembrete")
+    assert out.result is not None
+    assert out.result.ok is False
+    assert store.load() == []
+    assert recorded == []
 
-    def fake_record(config, **_k):  # noqa: ANN001
-        p = tmp_path / "c.wav"
-        p.write_bytes(b"x")
-        return p
+
+def test_voice_sem_tty_nao_abre_app(tmp_path: Path) -> None:
+    launches: list[tuple[str, ...]] = []
+    recorded: list[str] = []
+    session = AssistSession(
+        config=_cfg(tmp_path),
+        planner=ScriptedAssistPlanner(
+            [ToolProposal("app.open", {"name": "obsidian"}, "ollama")]
+        ),
+        launcher=lambda argv: launches.append(tuple(argv)),
+        origin="voice",
+        confirm_fn=_typed_confirm(answer="s", tty=False, recorded=recorded),
+    )
+    out = session.handle("abre obsidian")
+    assert out.result is not None and out.result.ok is False
+    assert launches == []
+    assert recorded == []
+
+
+def test_voice_tty_mostra_acao_e_alvo_e_aprova_uma_vez(tmp_path: Path) -> None:
+    launches: list[tuple[str, ...]] = []
+    shown: list[str] = []
+    answers = iter(["s", "n"])
+
+    def fake_input(_prompt: str = "") -> str:
+        return next(answers)
 
     confirm = VoiceConfirm(
         config=_vcfg(),
-        state=state,
-        record_fn=fake_record,
-        transcribe_fn=lambda *_a, **_k: next(replies),
+        state=VoiceLoopState(),
+        input_fn=fake_input,
+        output_fn=shown.append,
+        record_fn=lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("mic")),
         speak_fn=lambda *_a, **_k: None,
-        output_fn=lambda _m: None,
+        tty_fn=lambda: True,
     )
-    session.confirm_fn = confirm
-    first = session.handle("lembrete")
-    assert first.result is not None and first.result.ok is False
-    assert state.rehandle == "muda para 14:00"
-    # rehandle como texto (mesmo executor)
-    second = session.handle(
-        "lembrete"
-    )  # planner devolve 2ª proposta 14:00; confirm diz sim
-    assert second.result is not None and second.result.ok is True
-    assert "14:00" in second.result.narration
-    assert len(store.load()) == 1
+    session = AssistSession(
+        config=_cfg(tmp_path),
+        planner=ScriptedAssistPlanner(
+            [
+                ToolProposal("app.open", {"name": "obsidian"}, "ollama"),
+                ToolProposal("app.open", {"name": "obsidian"}, "ollama"),
+            ]
+        ),
+        launcher=lambda argv: launches.append(tuple(argv)),
+        origin="voice",
+        confirm_fn=confirm,
+    )
+    first = session.handle("abre obsidian")
+    assert first.result is not None and first.result.ok is True
+    assert launches == [("obsidian",)]
+    preview = "\n".join(shown)
+    assert "app.open" in preview
+    assert "obsidian" in preview
+    second = session.handle("abre obsidian")
+    assert second.result is not None and second.result.ok is False
+    assert launches == [("obsidian",)]
+
+
+def test_voice_resposta_vazia_eof_e_recusa_nao_pausam_sentinela(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+    from src.assist.types import ToolResult
+
+    def fake_pause(*, rule: str) -> ToolResult:
+        calls.append(rule)
+        return ToolResult(
+            ok=True,
+            tool="sentinel.rules.pause",
+            data={"rule": rule, "paused": True},
+            narration="pausado",
+        )
+
+    monkeypatch.setattr("src.assist.executor.tool_sentinel_rules_pause", fake_pause)
+    for answer in ("", "n", EOFError(), KeyboardInterrupt()):
+        calls.clear()
+        recorded: list[str] = []
+        session = AssistSession(
+            config=_cfg(tmp_path),
+            planner=ScriptedAssistPlanner(
+                [ToolProposal("sentinel.rules.pause", {"rule": "disk"}, "ollama")]
+            ),
+            origin="voice",
+            confirm_fn=_typed_confirm(answer=answer, recorded=recorded),
+        )
+        out = session.handle("pausa sentinela")
+        assert out.result is not None and out.result.ok is False
+        assert calls == []
+        assert recorded == []
+
+
+def test_voice_rotina_exige_confirmacao_por_passo_e_recusa_para(
+    tmp_path: Path,
+) -> None:
+    launches: list[tuple[str, ...]] = []
+    cfg = _cfg(tmp_path)
+    cfg = AssistConfig(
+        apps={
+            "obsidian": AppEntry(argv=("obsidian",)),
+            "notes": AppEntry(argv=("notes",)),
+        },
+        search_roots=cfg.search_roots,
+        routines={
+            "modo_estudo": RoutineEntry(
+                aliases=("modo estudo",),
+                steps=(
+                    RoutineStep("app.open", {"name": "obsidian"}),
+                    RoutineStep("app.open", {"name": "notes"}),
+                ),
+            )
+        },
+        reminders_path=cfg.reminders_path,
+        audit_log_path=cfg.audit_log_path,
+        ollama_base_url=cfg.ollama_base_url,
+        ollama_timeout=cfg.ollama_timeout,
+    )
+    answers = iter(["s", "s", "n"])
+    session = AssistSession(
+        config=cfg,
+        planner=None,
+        launcher=lambda argv: launches.append(tuple(argv)),
+        origin="voice",
+        confirm_fn=VoiceConfirm(
+            config=_vcfg(),
+            state=VoiceLoopState(),
+            input_fn=lambda _p="": next(answers),
+            output_fn=lambda _m: None,
+            record_fn=lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("mic")),
+            speak_fn=lambda *_a, **_k: None,
+            tty_fn=lambda: True,
+        ),
+    )
+    out = session.handle("modo estudo")
+    assert out.result is not None and out.result.ok is False
+    assert launches == [("obsidian",)]
+    assert out.result.data.get("ran") == ["app.open"]
+    assert out.result.data.get("skipped") == ["app.open"]
+
+
+def test_voice_leitura_nao_pede_confirmacao(tmp_path: Path) -> None:
+    root = tmp_path / "docs"
+    root.mkdir()
+    (root / "a-relatorio.txt").write_text("1", encoding="utf-8")
+    asked: list[str] = []
+    session = AssistSession(
+        config=_cfg(tmp_path),
+        planner=ScriptedAssistPlanner(
+            [ToolProposal("files.find", {"query": "relatorio", "limit": 10}, "ollama")]
+        ),
+        origin="voice",
+        confirm_fn=lambda msg: asked.append(msg) or False,
+    )
+    out = session.handle("acha relatorio")
+    assert out.result is not None and out.result.ok is True
+    assert asked == []
+
+
+def test_texto_app_open_continua_sem_confirmacao(tmp_path: Path) -> None:
+    launches: list[tuple[str, ...]] = []
+    asked: list[str] = []
+    session = AssistSession(
+        config=_cfg(tmp_path),
+        planner=ScriptedAssistPlanner(
+            [ToolProposal("app.open", {"name": "obsidian"}, "ollama")]
+        ),
+        launcher=lambda argv: launches.append(tuple(argv)),
+        origin="text",
+        confirm_fn=lambda msg: asked.append(msg) or False,
+    )
+    out = session.handle("abre obsidian")
+    assert out.result is not None and out.result.ok is True
+    assert launches == [("obsidian",)]
+    assert asked == []
+
+
+def test_voice_politica_recusa_app_desconhecido(tmp_path: Path) -> None:
+    launches: list[tuple[str, ...]] = []
+    asked: list[str] = []
+    session = AssistSession(
+        config=_cfg(tmp_path),
+        planner=ScriptedAssistPlanner(
+            [ToolProposal("app.open", {"name": "/bin/bash"}, "ollama")]
+        ),
+        launcher=lambda argv: launches.append(tuple(argv)),
+        origin="voice",
+        confirm_fn=lambda msg: asked.append(msg) or True,
+    )
+    out = session.handle("abre bash")
+    assert out.result is not None and out.result.ok is False
+    assert launches == []
+    assert asked == []
+    assert out.decision is not None and out.decision.action == "refuse"
 
 
 def test_tts_falha_nao_repete_acao(tmp_path: Path, monkeypatch) -> None:
@@ -245,9 +428,11 @@ def test_tts_falha_nao_repete_acao(tmp_path: Path, monkeypatch) -> None:
     run_voice_session(
         session,
         _vcfg(),
+        input_fn=lambda _p="": "s",
         record_fn=fake_record,
         transcribe_fn=lambda *_a, **_k: next(transcripts),
         speak_fn=boom,
+        tty_fn=lambda: True,
         max_turns=5,
     )
     assert launches == [("obsidian",)]

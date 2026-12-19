@@ -6,7 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 from src.assist.audit import append_audit
-from src.assist.capabilities import validate_tool_args
+from src.assist.capabilities import capability_has_effect, validate_tool_args
 from src.assist.config import AssistConfig
 from src.assist.policy import decide_policy
 from src.assist.reminders import Clock, ReminderStore
@@ -41,6 +41,7 @@ def execute_proposal(
     clock: Clock | None = None,
     pending_reminder: dict[str, Any] | None = None,
     set_pending_reminder: Callable[[dict[str, Any] | None], None] | None = None,
+    origin: str = "text",
     _routine_depth: int = 0,
 ) -> tuple[PolicyDecision, ToolResult]:
     """Executa uma proposta já estruturada. Rotinas não aninham rotinas."""
@@ -77,9 +78,13 @@ def execute_proposal(
             confirm_fn=confirm_fn,
             reminder_store=reminder_store,
             set_pending_reminder=set_pending_reminder,
+            origin=origin,
         )
 
-    if decision.action == "confirm":
+    needs_confirm = decision.action == "confirm" or (
+        origin == "voice" and capability_has_effect(proposal.tool)
+    )
+    if needs_confirm:
         preview = _preview(proposal)
         if confirm_fn is None or not confirm_fn(preview):
             result = ToolResult(
@@ -110,6 +115,7 @@ def execute_proposal(
             reminder_store=reminder_store,
             clock=clock,
             set_pending_reminder=set_pending_reminder,
+            origin=origin,
         )
         _audit(config, result)
         return decision, result
@@ -133,6 +139,7 @@ def _handle_reminder(
     confirm_fn: ConfirmFn | None,
     reminder_store: ReminderStore | None,
     set_pending_reminder: Callable[[dict[str, Any] | None], None] | None,
+    origin: str = "text",
 ) -> tuple[PolicyDecision, ToolResult]:
     args = {
         "text": str(proposal.args.get("text", "")),
@@ -141,12 +148,12 @@ def _handle_reminder(
         "tz": str(proposal.args.get("tz") or "America/Sao_Paulo"),
     }
     preview = (
-        f"Confirmar lembrete?\n"
-        f"  texto: {args['text']}\n"
+        "Ação: reminder.create\n"
+        f"Alvo: {args['text']}\n"
         f"  data: {args['date']}\n"
         f"  hora: {args['time']}\n"
         f"  fuso: {args['tz']}\n"
-        f"[s/n] (cancela descarta)"
+        "Confirmar? [s/N]"
     )
     if set_pending_reminder is not None:
         set_pending_reminder(dict(args))
@@ -272,7 +279,28 @@ def _dispatch(
 
 
 def _preview(proposal: ToolProposal) -> str:
-    return f"Confirmar {proposal.tool} com args={proposal.args}? [s/n]"
+    target = _target(proposal)
+    return (
+        f"Ação: {proposal.tool}\n"
+        f"Alvo: {target}\n"
+        "Confirmar? [s/N]"
+    )
+
+
+def _target(proposal: ToolProposal) -> str:
+    args = proposal.args
+    if proposal.tool == "app.open":
+        return str(args.get("name", ""))
+    if proposal.tool == "routine.run":
+        return str(args.get("name", ""))
+    if proposal.tool in {"sentinel.rules.pause", "sentinel.rules.resume"}:
+        return str(args.get("rule", ""))
+    if proposal.tool == "reminder.create":
+        return (
+            f"{args.get('text', '')} {args.get('date', '')} "
+            f"{args.get('time', '')} {args.get('tz', '')}"
+        ).strip()
+    return proposal.tool
 
 
 def _audit(config: AssistConfig, result: ToolResult) -> None:

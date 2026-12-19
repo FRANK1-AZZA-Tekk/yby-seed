@@ -59,6 +59,7 @@ class Capability:
     description: str
     args_model: type[BaseModel]
     requires_confirm: bool
+    has_effect: bool
     scope: str
     result_format: str
 
@@ -69,6 +70,7 @@ CAPABILITIES: dict[str, Capability] = {
         description="Abre um aplicativo cadastrado pelo apelido (sem argv livre).",
         args_model=AppOpenArgs,
         requires_confirm=False,
+        has_effect=True,
         scope="apps cadastrados na config",
         result_format="{ok, name, argv}",
     ),
@@ -77,6 +79,7 @@ CAPABILITIES: dict[str, Capability] = {
         description="Busca arquivos por nome só em pastas permitidas.",
         args_model=FilesFindArgs,
         requires_confirm=False,
+        has_effect=False,
         scope="search_roots",
         result_format="{ok, hits:[{path, name}], need_choice?}",
     ),
@@ -85,6 +88,7 @@ CAPABILITIES: dict[str, Capability] = {
         description="Busca notas no vault (nome+score). Não lê o corpo.",
         args_model=VaultSearchAssistArgs,
         requires_confirm=False,
+        has_effect=False,
         scope="YBY_VAULT_PATH",
         result_format="{ok, hits:[{name, score}]}",
     ),
@@ -93,6 +97,7 @@ CAPABILITIES: dict[str, Capability] = {
         description="Espaço em disco e disponibilidade do Ollama (somente leitura).",
         args_model=SystemStatusArgs,
         requires_confirm=False,
+        has_effect=False,
         scope="host local",
         result_format="{ok, disk, ollama, errors[]}",
     ),
@@ -101,6 +106,7 @@ CAPABILITIES: dict[str, Capability] = {
         description="Cria lembrete local após confirmação dos dados exatos.",
         args_model=ReminderCreateArgs,
         requires_confirm=True,
+        has_effect=True,
         scope="arquivo local de lembretes",
         result_format="{ok, id, text, when}",
     ),
@@ -109,6 +115,7 @@ CAPABILITIES: dict[str, Capability] = {
         description="Executa rotina cadastrada (passos = tools; sem rotina aninhada).",
         args_model=RoutineRunArgs,
         requires_confirm=False,
+        has_effect=True,
         scope="routines da config",
         result_format="{ok, ran[], failed?, skipped[]}",
     ),
@@ -117,6 +124,7 @@ CAPABILITIES: dict[str, Capability] = {
         description="Faz uma pergunta de esclarecimento ao usuário.",
         args_model=ClarifyArgs,
         requires_confirm=False,
+        has_effect=False,
         scope="sessão",
         result_format="{ok, question}",
     ),
@@ -125,6 +133,7 @@ CAPABILITIES: dict[str, Capability] = {
         description="Resposta textual sem efeito colateral.",
         args_model=ChatArgs,
         requires_confirm=False,
+        has_effect=False,
         scope="sessão",
         result_format="{ok, text}",
     ),
@@ -133,6 +142,7 @@ CAPABILITIES: dict[str, Capability] = {
         description="Lista regras do Sentinela (pausa e incidente ativo).",
         args_model=SentinelRulesListArgs,
         requires_confirm=False,
+        has_effect=False,
         scope="sentinel local",
         result_format="{ok, rules[]}",
     ),
@@ -141,6 +151,7 @@ CAPABILITIES: dict[str, Capability] = {
         description="Pausa uma regra do Sentinela (não abre/notifica novos).",
         args_model=SentinelRuleArgs,
         requires_confirm=True,
+        has_effect=True,
         scope="sentinel local",
         result_format="{ok, rule, paused}",
     ),
@@ -149,6 +160,7 @@ CAPABILITIES: dict[str, Capability] = {
         description="Retoma uma regra pausada do Sentinela.",
         args_model=SentinelRuleArgs,
         requires_confirm=True,
+        has_effect=True,
         scope="sentinel local",
         result_format="{ok, rule, paused}",
     ),
@@ -162,9 +174,18 @@ def describe_capabilities_for_prompt() -> str:
         lines.append(
             f"- {cap.name}: {cap.description} "
             f"(escopo: {cap.scope}; confirm={cap.requires_confirm}; "
-            f"resultado: {cap.result_format})"
+            f"efeito={cap.has_effect}; resultado: {cap.result_format})"
         )
     return "\n".join(lines)
+
+
+def capability_has_effect(tool: str) -> bool:
+    """Efeito colateral. Capacidade ausente ou indeterminada é restritiva."""
+
+    cap = CAPABILITIES.get(tool)
+    if cap is None:
+        return True
+    return bool(cap.has_effect)
 
 
 def validate_tool_args(tool: str, args: dict[str, Any]) -> BaseModel:

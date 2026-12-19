@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -74,8 +75,17 @@ def format_timing_line(timing: TurnTiming) -> str:
     )
 
 
+def _stdio_is_tty() -> bool:
+    try:
+        return bool(sys.stdin.isatty() and sys.stdout.isatty())
+    except Exception:  # noqa: BLE001
+        return False
+
+
 class VoiceConfirm:
-    """confirm_fn falado: lê a prévia e escuta a resposta."""
+    """Confirmação digitada. Voz não aprova ação com efeito; sem TTY, nega."""
+
+    _TYPED_YES = frozenset({"s", "sim", "y", "yes"})
 
     def __init__(
         self,
@@ -87,59 +97,34 @@ class VoiceConfirm:
         record_fn: Callable[..., Any] | None = None,
         transcribe_fn: Callable[..., TranscriptResult] | None = None,
         speak_fn: Callable[[str, VoiceConfig], Any] | None = None,
+        tty_fn: Callable[[], bool] | None = None,
     ) -> None:
         self.config = config
         self.state = state
         self.input_fn = input_fn
         self.output_fn = output_fn or (lambda _m: None)
-        self.record_fn = record_fn or record_until_enter
-        self.transcribe_fn = transcribe_fn or transcribe_detailed
-        self.speak_fn = speak_fn or speak
+        self.record_fn = record_fn
+        self.transcribe_fn = transcribe_fn
+        self.speak_fn = speak_fn
+        self.tty_fn = tty_fn or _stdio_is_tty
 
     def __call__(self, preview: str) -> bool:
+        if not self.tty_fn():
+            self.output_fn("Sem TTY — confirmação negada.")
+            return False
+
         self.output_fn(preview)
         try:
-            self.speak_fn(preview, self.config)
-        except TtsError as exc:
-            self.output_fn(f"TTS indisponível na prévia: {exc}")
-
-        try:
-            result = self._capture()
-        except SttError as exc:
-            self.output_fn(f"Transcrição na confirmação falhou: {exc}")
-            return False
-        except MicError as exc:
-            self.output_fn(f"Microfone na confirmação: {exc}")
+            answer = (self.input_fn or input)("")
+        except (EOFError, KeyboardInterrupt):
+            self.output_fn("Confirmação não concedida. Nada foi executado.")
             return False
 
-        kind = classify_confirm_reply(result.text, avg_logprob=result.avg_logprob)
-        if kind == "yes":
+        token = answer.strip().casefold()
+        if token in self._TYPED_YES:
             return True
-        if kind in {"no", "ambiguous"}:
-            self.output_fn(
-                f"Confirmação não concedida ({kind}). Nada foi executado."
-            )
-            return False
-        self.state.rehandle = result.text
-        self.output_fn(
-            "Resposta não é sim/cancela — trato como novo pedido "
-            "(gera outra prévia se for lembrete)."
-        )
+        self.output_fn("Confirmação não concedida. Nada foi executado.")
         return False
-
-    def _capture(self) -> TranscriptResult:
-        wav = self.record_fn(
-            self.config,
-            input_fn=self.input_fn,
-            output_fn=self.output_fn,
-        )
-        try:
-            return self.transcribe_fn(wav, self.config)
-        finally:
-            try:
-                wav.unlink(missing_ok=True)
-            except OSError:
-                pass
 
 
 def run_voice_session(
@@ -152,6 +137,7 @@ def run_voice_session(
     record_fn: Callable[..., Any] | None = None,
     transcribe_fn: Callable[..., TranscriptResult] | None = None,
     speak_fn: Callable[[str, VoiceConfig], Any] | None = None,
+    tty_fn: Callable[[], bool] | None = None,
     max_turns: int | None = None,
 ) -> VoiceLoopState:
     """Pressionar para falar → mesma sessão. Sem gravação contínua / nuvem / log de áudio."""
@@ -176,10 +162,9 @@ def run_voice_session(
         state=state,
         input_fn=wait,
         output_fn=say,
-        record_fn=rec,
-        transcribe_fn=tr,
-        speak_fn=spk,
+        tty_fn=tty_fn,
     )
+    session.origin = "voice"
     session.confirm_fn = confirm
 
     say(
