@@ -14,8 +14,6 @@ from src.assist.session import AssistSession
 from src.assist.types import ToolProposal
 from src.assist.voice_loop import (
     VoiceConfirm,
-    VoiceLoopState,
-    classify_confirm_reply,
     format_timing_line,
     run_voice_session,
 )
@@ -52,14 +50,6 @@ def _cfg(tmp_path: Path) -> AssistConfig:
         ollama_base_url="http://127.0.0.1:9",
         ollama_timeout=1.0,
     )
-
-
-def test_classify_confirm_yes_no_ambiguous() -> None:
-    assert classify_confirm_reply("sim") == "yes"
-    assert classify_confirm_reply("cancela") == "no"
-    assert classify_confirm_reply("") == "ambiguous"
-    assert classify_confirm_reply("muda para 14:00") == "other"
-    assert classify_confirm_reply("x", avg_logprob=-2.0) == "ambiguous"
 
 
 def test_voice_o_segundo_seleciona_nao_abre(tmp_path: Path, monkeypatch) -> None:
@@ -114,40 +104,22 @@ def _typed_confirm(
     *,
     answer: str | BaseException,
     tty: bool = True,
-    spoken: list[str] | None = None,
-    recorded: list[str] | None = None,
     shown: list[str] | None = None,
 ) -> VoiceConfirm:
-    def fake_record(config, **_k):  # noqa: ANN001
-        if recorded is not None:
-            recorded.append("mic")
-        raise AssertionError("microfone não deve confirmar ação com efeito")
-
-    def fake_speak(text: str, _cfg):  # noqa: ANN001
-        if spoken is not None:
-            spoken.append(text)
-        return None
-
     def fake_input(_prompt: str = "") -> str:
         if isinstance(answer, BaseException):
             raise answer
         return answer
 
     return VoiceConfirm(
-        config=_vcfg(),
-        state=VoiceLoopState(),
         input_fn=fake_input,
         output_fn=(shown.append if shown is not None else (lambda _m: None)),
-        record_fn=fake_record,
-        speak_fn=fake_speak,
         tty_fn=lambda: tty,
     )
 
 
 def test_voice_fala_sim_nao_autoriza_lembrete(tmp_path: Path) -> None:
     store = ReminderStore(tmp_path / "r.json")
-    spoken: list[str] = []
-    recorded: list[str] = []
     session = AssistSession(
         config=_cfg(tmp_path),
         planner=ScriptedAssistPlanner(
@@ -166,22 +138,15 @@ def test_voice_fala_sim_nao_autoriza_lembrete(tmp_path: Path) -> None:
         ),
         reminder_store=store,
         origin="voice",
-        confirm_fn=_typed_confirm(
-            answer="confirmo",
-            spoken=spoken,
-            recorded=recorded,
-        ),
+        confirm_fn=_typed_confirm(answer="confirmo"),
     )
     out = session.handle("lembrete")
     assert out.result is not None and out.result.ok is False
     assert store.load() == []
-    assert recorded == []
-    assert spoken == []
 
 
 def test_voice_cancela_nao_confirma_lembrete(tmp_path: Path) -> None:
     store = ReminderStore(tmp_path / "r.json")
-    recorded: list[str] = []
     session = AssistSession(
         config=_cfg(tmp_path),
         planner=ScriptedAssistPlanner(
@@ -200,18 +165,16 @@ def test_voice_cancela_nao_confirma_lembrete(tmp_path: Path) -> None:
         ),
         reminder_store=store,
         origin="voice",
-        confirm_fn=_typed_confirm(answer="n", recorded=recorded),
+        confirm_fn=_typed_confirm(answer="n"),
     )
     out = session.handle("lembrete")
     assert out.result is not None
     assert out.result.ok is False
     assert store.load() == []
-    assert recorded == []
 
 
 def test_voice_sem_tty_nao_abre_app(tmp_path: Path) -> None:
     launches: list[tuple[str, ...]] = []
-    recorded: list[str] = []
     session = AssistSession(
         config=_cfg(tmp_path),
         planner=ScriptedAssistPlanner(
@@ -219,12 +182,11 @@ def test_voice_sem_tty_nao_abre_app(tmp_path: Path) -> None:
         ),
         launcher=lambda argv: launches.append(tuple(argv)),
         origin="voice",
-        confirm_fn=_typed_confirm(answer="s", tty=False, recorded=recorded),
+        confirm_fn=_typed_confirm(answer="s", tty=False),
     )
     out = session.handle("abre obsidian")
     assert out.result is not None and out.result.ok is False
     assert launches == []
-    assert recorded == []
 
 
 def test_voice_tty_mostra_acao_e_alvo_e_aprova_uma_vez(tmp_path: Path) -> None:
@@ -236,12 +198,8 @@ def test_voice_tty_mostra_acao_e_alvo_e_aprova_uma_vez(tmp_path: Path) -> None:
         return next(answers)
 
     confirm = VoiceConfirm(
-        config=_vcfg(),
-        state=VoiceLoopState(),
         input_fn=fake_input,
         output_fn=shown.append,
-        record_fn=lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("mic")),
-        speak_fn=lambda *_a, **_k: None,
         tty_fn=lambda: True,
     )
     session = AssistSession(
@@ -285,19 +243,17 @@ def test_voice_resposta_vazia_eof_e_recusa_nao_pausam_sentinela(
     monkeypatch.setattr("src.assist.executor.tool_sentinel_rules_pause", fake_pause)
     for answer in ("", "n", EOFError(), KeyboardInterrupt()):
         calls.clear()
-        recorded: list[str] = []
         session = AssistSession(
             config=_cfg(tmp_path),
             planner=ScriptedAssistPlanner(
                 [ToolProposal("sentinel.rules.pause", {"rule": "disk"}, "ollama")]
             ),
             origin="voice",
-            confirm_fn=_typed_confirm(answer=answer, recorded=recorded),
+            confirm_fn=_typed_confirm(answer=answer),
         )
         out = session.handle("pausa sentinela")
         assert out.result is not None and out.result.ok is False
         assert calls == []
-        assert recorded == []
 
 
 def test_voice_rotina_exige_confirmacao_por_passo_e_recusa_para(
@@ -332,12 +288,8 @@ def test_voice_rotina_exige_confirmacao_por_passo_e_recusa_para(
         launcher=lambda argv: launches.append(tuple(argv)),
         origin="voice",
         confirm_fn=VoiceConfirm(
-            config=_vcfg(),
-            state=VoiceLoopState(),
             input_fn=lambda _p="": next(answers),
             output_fn=lambda _m: None,
-            record_fn=lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("mic")),
-            speak_fn=lambda *_a, **_k: None,
             tty_fn=lambda: True,
         ),
     )
@@ -404,43 +356,45 @@ def test_origem_desconhecida_exige_confirmacao_e_nao_abre_app(tmp_path: Path) ->
         assert asked, "confirmação digitada precisa ser pedida"
 
 
-def test_fala_sim_nao_confirma_nem_abre_app(tmp_path: Path) -> None:
+def test_fala_sim_nao_confirma_nem_abre_app(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr("src.assist.voice_loop.check_mic", lambda: (True, "ok"))
+    monkeypatch.setattr("src.assist.voice_loop.check_stt", lambda: (True, "ok"))
     launches: list[tuple[str, ...]] = []
     record_calls: list[str] = []
     transcribe_calls: list[str] = []
+    transcripts = iter([TranscriptResult("abre obsidian")])
 
-    def boom_record(config, **_k):  # noqa: ANN001
+    def fake_record(config, **_k):  # noqa: ANN001
         record_calls.append("record")
-        raise AssertionError("record_fn não pode confirmar ação com efeito")
+        path = tmp_path / f"t{len(record_calls)}.wav"
+        path.write_bytes(b"RIFF")
+        return path
 
-    def boom_transcribe(_wav, _cfg):  # noqa: ANN001
+    def fake_tr(_wav, _cfg):  # noqa: ANN001
         transcribe_calls.append("transcribe")
-        return TranscriptResult("sim")
+        return next(transcripts)
 
-    confirm = VoiceConfirm(
-        config=_vcfg(),
-        state=VoiceLoopState(),
-        input_fn=lambda _p="": "talvez",
-        output_fn=lambda _m: None,
-        record_fn=boom_record,
-        transcribe_fn=boom_transcribe,
-        speak_fn=lambda *_a, **_k: None,
-        tty_fn=lambda: True,
-    )
     session = AssistSession(
         config=_cfg(tmp_path),
         planner=ScriptedAssistPlanner(
             [ToolProposal("app.open", {"name": "obsidian"}, "ollama")]
         ),
         launcher=lambda argv: launches.append(tuple(argv)),
-        origin="voice",
-        confirm_fn=confirm,
     )
-    out = session.handle("abre obsidian")
-    assert out.result is not None and out.result.ok is False
+    run_voice_session(
+        session,
+        _vcfg(),
+        input_fn=lambda _p="": "talvez",
+        output_fn=lambda _m: None,
+        record_fn=fake_record,
+        transcribe_fn=fake_tr,
+        speak_fn=lambda *_a, **_k: None,
+        tty_fn=lambda: True,
+        max_turns=1,
+    )
     assert launches == []
-    assert record_calls == []
-    assert transcribe_calls == []
+    assert record_calls == ["record"]
+    assert transcribe_calls == ["transcribe"]
 
 
 def test_voice_politica_recusa_app_desconhecido(tmp_path: Path) -> None:

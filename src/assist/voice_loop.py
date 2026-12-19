@@ -15,13 +15,9 @@ from src.voice.stt import (
     SttError,
     TranscriptResult,
     check_stt,
-    is_ambiguous_transcript,
     transcribe_detailed,
 )
 from src.voice.tts import TtsError, check_tts, speak
-
-YES = frozenset({"s", "sim", "y", "yes", "confirma", "confirmar"})
-NO = frozenset({"n", "nao", "não", "cancela", "cancelar", "cancel", "no"})
 
 
 @dataclass
@@ -46,20 +42,6 @@ class TurnTiming:
 class VoiceLoopState:
     turn_index: int = 0
     timings: list[TurnTiming] = field(default_factory=list)
-    rehandle: str | None = None
-
-
-def classify_confirm_reply(text: str, *, avg_logprob: float | None = None) -> str:
-    """Devolve yes | no | ambiguous | other."""
-
-    if is_ambiguous_transcript(text, avg_logprob):
-        return "ambiguous"
-    low = " ".join(text.casefold().split())
-    if low in YES:
-        return "yes"
-    if low in NO:
-        return "no"
-    return "other"
 
 
 def format_timing_line(timing: TurnTiming) -> str:
@@ -90,22 +72,12 @@ class VoiceConfirm:
     def __init__(
         self,
         *,
-        config: VoiceConfig,
-        state: VoiceLoopState,
         input_fn: Callable[[str], str] | None = None,
         output_fn: Callable[[str], None] | None = None,
-        record_fn: Callable[..., Any] | None = None,
-        transcribe_fn: Callable[..., TranscriptResult] | None = None,
-        speak_fn: Callable[[str, VoiceConfig], Any] | None = None,
         tty_fn: Callable[[], bool] | None = None,
     ) -> None:
-        self.config = config
-        self.state = state
         self.input_fn = input_fn
         self.output_fn = output_fn or (lambda _m: None)
-        self.record_fn = record_fn
-        self.transcribe_fn = transcribe_fn
-        self.speak_fn = speak_fn
         self.tty_fn = tty_fn or _stdio_is_tty
 
     def __call__(self, preview: str) -> bool:
@@ -158,8 +130,6 @@ def run_voice_session(
         return state
 
     confirm = VoiceConfirm(
-        config=voice_config,
-        state=state,
         input_fn=wait,
         output_fn=say,
         tty_fn=tty_fn,
@@ -176,36 +146,43 @@ def run_voice_session(
 
     turns = 0
     while max_turns is None or turns < max_turns:
-        if state.rehandle is not None:
-            utterance = state.rehandle
-            state.rehandle = None
-            stt_ms = 0.0
-        else:
+        try:
+            t0 = time.perf_counter()
+            wav = rec(voice_config, input_fn=wait, output_fn=say)
             try:
-                t0 = time.perf_counter()
-                wav = rec(voice_config, input_fn=wait, output_fn=say)
+                detailed = tr(wav, voice_config)
+            finally:
                 try:
-                    detailed = tr(wav, voice_config)
-                finally:
-                    try:
-                        wav.unlink(missing_ok=True)
-                    except OSError:
-                        pass
-                stt_ms = (time.perf_counter() - t0) * 1000
-            except (EOFError, KeyboardInterrupt):
-                say("\nEncerrado.")
+                    wav.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            stt_ms = (time.perf_counter() - t0) * 1000
+        except (EOFError, KeyboardInterrupt):
+            say("\nEncerrado.")
+            break
+        except MicError as exc:
+            err(f"Microfone: {exc}. Digite o pedido (texto) ou Enter vazio para pular.")
+            utterance, stt_ms = _fallback_text(wait, err)
+            if utterance is None:
                 break
-            except MicError as exc:
-                err(f"Microfone: {exc}. Digite o pedido (texto) ou Enter vazio para pular.")
-                utterance, stt_ms = _fallback_text(wait, err)
-                if utterance is None:
-                    break
-                if utterance == "":
-                    continue
-                detailed = TranscriptResult(text=utterance)
-            except SttError as exc:
+            if utterance == "":
+                continue
+            detailed = TranscriptResult(text=utterance)
+        except SttError as exc:
+            err(
+                f"Transcrição falhou: {exc}. Nada foi executado. "
+                "Digite o pedido ou Enter vazio para pular."
+            )
+            utterance, stt_ms = _fallback_text(wait, err)
+            if utterance is None:
+                break
+            if utterance == "":
+                continue
+            detailed = TranscriptResult(text=utterance)
+        else:
+            if detailed.ambiguous:
                 err(
-                    f"Transcrição falhou: {exc}. Nada foi executado. "
+                    "Transcrição ambígua — não confirmo nem executo. "
                     "Digite o pedido ou Enter vazio para pular."
                 )
                 utterance, stt_ms = _fallback_text(wait, err)
@@ -214,20 +191,8 @@ def run_voice_session(
                 if utterance == "":
                     continue
                 detailed = TranscriptResult(text=utterance)
-            else:
-                if detailed.ambiguous:
-                    err(
-                        "Transcrição ambígua — não confirmo nem executo. "
-                        "Digite o pedido ou Enter vazio para pular."
-                    )
-                    utterance, stt_ms = _fallback_text(wait, err)
-                    if utterance is None:
-                        break
-                    if utterance == "":
-                        continue
-                    detailed = TranscriptResult(text=utterance)
-                utterance = detailed.text
-                say(f"você: {utterance}")
+            utterance = detailed.text
+            say(f"você: {utterance}")
 
         if utterance.strip().casefold() in {"sair", "exit", "quit"}:
             say("Até logo.")
@@ -252,13 +217,6 @@ def run_voice_session(
             break
 
         say(outcome.user_message)
-
-        if state.rehandle is not None:
-            state.timings.append(timing)
-            err(format_timing_line(timing))
-            state.turn_index += 1
-            turns += 1
-            continue
 
         if outcome.user_message.strip():
             t2 = time.perf_counter()

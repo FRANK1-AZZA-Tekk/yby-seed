@@ -78,7 +78,6 @@ def execute_proposal(
             confirm_fn=confirm_fn,
             reminder_store=reminder_store,
             set_pending_reminder=set_pending_reminder,
-            origin=origin,
         )
 
     needs_confirm = decision.action == "confirm" or (
@@ -139,7 +138,6 @@ def _handle_reminder(
     confirm_fn: ConfirmFn | None,
     reminder_store: ReminderStore | None,
     set_pending_reminder: Callable[[dict[str, Any] | None], None] | None,
-    origin: str = "text",
 ) -> tuple[PolicyDecision, ToolResult]:
     args = {
         "text": str(proposal.args.get("text", "")),

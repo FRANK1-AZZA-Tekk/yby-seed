@@ -18,7 +18,7 @@ python yby.py assist --voice   # pressionar para falar (Whisper/Piper locais)
 
 Pressionar para falar: `record_until_enter` → `transcribe` → **mesma** `AssistSession` / executor / política do texto → `speak`. Não usa `listen_once` (caminho do `ask`/`listen`). Sem gravação contínua, sem nuvem e sem log de áudio.
 
-- Confirmação de ação com efeito: a prévia aparece só no terminal (ação e alvo); a aprovação é digitada (`s`/`sim`). Fala, `confirmo` transcrito, silêncio ou ausência de TTY não autorizam. O microfone não é usado para confirmar. Passos de rotina com efeito pedem a própria confirmação; recusa interrompe o restante.
+- Confirmação de ação com efeito: a prévia aparece só no terminal (ação e alvo); a aprovação é digitada (`s`/`sim`). Fala, `confirmo` transcrito, silêncio ou ausência de TTY não autorizam. O microfone não é usado para confirmar. Passos de rotina com efeito pedem a própria confirmação; recusa interrompe o restante. Corrigir um lembrete agora exige recusar a prévia e fazer um novo pedido.
 - Falha de STT: nada executado; dá para continuar por texto no mesmo turno.
 - Falha de TTS depois da ação: imprime o estado real e **não** repete a ação.
 - Tempos (`stt` / `interpret` / `exec` / `tts`) só no stderr, sem conteúdo da fala.
