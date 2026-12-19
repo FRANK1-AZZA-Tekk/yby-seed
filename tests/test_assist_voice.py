@@ -384,6 +384,65 @@ def test_texto_app_open_continua_sem_confirmacao(tmp_path: Path) -> None:
     assert asked == []
 
 
+def test_origem_desconhecida_exige_confirmacao_e_nao_abre_app(tmp_path: Path) -> None:
+    for origin in ("Voice", "voz"):
+        launches: list[tuple[str, ...]] = []
+        asked: list[str] = []
+        session = AssistSession(
+            config=_cfg(tmp_path),
+            planner=ScriptedAssistPlanner(
+                [ToolProposal("app.open", {"name": "obsidian"}, "ollama")]
+            ),
+            launcher=lambda argv: launches.append(tuple(argv)),
+            origin=origin,
+            confirm_fn=lambda msg: asked.append(msg) or False,
+        )
+        out = session.handle("abre obsidian")
+        assert session.origin == "voice"
+        assert out.result is not None and out.result.ok is False
+        assert launches == []
+        assert asked, "confirmação digitada precisa ser pedida"
+
+
+def test_fala_sim_nao_confirma_nem_abre_app(tmp_path: Path) -> None:
+    launches: list[tuple[str, ...]] = []
+    record_calls: list[str] = []
+    transcribe_calls: list[str] = []
+
+    def boom_record(config, **_k):  # noqa: ANN001
+        record_calls.append("record")
+        raise AssertionError("record_fn não pode confirmar ação com efeito")
+
+    def boom_transcribe(_wav, _cfg):  # noqa: ANN001
+        transcribe_calls.append("transcribe")
+        return TranscriptResult("sim")
+
+    confirm = VoiceConfirm(
+        config=_vcfg(),
+        state=VoiceLoopState(),
+        input_fn=lambda _p="": "talvez",
+        output_fn=lambda _m: None,
+        record_fn=boom_record,
+        transcribe_fn=boom_transcribe,
+        speak_fn=lambda *_a, **_k: None,
+        tty_fn=lambda: True,
+    )
+    session = AssistSession(
+        config=_cfg(tmp_path),
+        planner=ScriptedAssistPlanner(
+            [ToolProposal("app.open", {"name": "obsidian"}, "ollama")]
+        ),
+        launcher=lambda argv: launches.append(tuple(argv)),
+        origin="voice",
+        confirm_fn=confirm,
+    )
+    out = session.handle("abre obsidian")
+    assert out.result is not None and out.result.ok is False
+    assert launches == []
+    assert record_calls == []
+    assert transcribe_calls == []
+
+
 def test_voice_politica_recusa_app_desconhecido(tmp_path: Path) -> None:
     launches: list[tuple[str, ...]] = []
     asked: list[str] = []

@@ -47,6 +47,11 @@ class AssistSession:
     pending_reminder: dict[str, Any] | None = None
     origin: str = "text"
 
+    def __post_init__(self) -> None:
+        # Só "text" e "voice" são válidos. Qualquer outro valor é tratado como voz.
+        if self.origin not in {"text", "voice"}:
+            self.origin = "voice"
+
     def startup_messages(self) -> list[str]:
         """Assist só cadastra; a entrega fica em `yby reminders once`."""
 

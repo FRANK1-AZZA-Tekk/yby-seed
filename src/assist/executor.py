@@ -82,7 +82,7 @@ def execute_proposal(
         )
 
     needs_confirm = decision.action == "confirm" or (
-        origin == "voice" and capability_has_effect(proposal.tool)
+        origin != "text" and capability_has_effect(proposal.tool)
     )
     if needs_confirm:
         preview = _preview(proposal)
