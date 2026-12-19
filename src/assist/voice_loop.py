@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from src.assist.session import AssistSession
+from src.assist.types import TurnOutcome
 from src.voice.config import VoiceConfig
 from src.voice.mic import MicError, check_mic, record_until_enter
 from src.voice.stt import (
@@ -42,6 +43,30 @@ class TurnTiming:
 class VoiceLoopState:
     turn_index: int = 0
     timings: list[TurnTiming] = field(default_factory=list)
+
+
+_FALA_FEITO = "Feito."
+_FALA_NAO = "Não executei."
+_FALA_TEXTO = frozenset({"chat", "clarify"})
+_FALA_CONTAGEM = frozenset({"files.find", "vault.search"})
+
+
+def speech_for_outcome(outcome: TurnOutcome) -> str:
+    """Texto falado: estado fixo. chat e clarify falam o próprio texto."""
+
+    result = outcome.result
+    if result is None or not result.ok:
+        return _FALA_NAO
+    if result.tool in _FALA_TEXTO:
+        return result.narration
+    if result.tool in _FALA_CONTAGEM:
+        hits = result.data.get("hits")
+        if isinstance(hits, list):
+            return f"Encontrei {len(hits)} item(ns)."
+        return _FALA_FEITO
+    if result.tool:
+        return _FALA_FEITO
+    return _FALA_NAO
 
 
 def format_timing_line(timing: TurnTiming) -> str:
@@ -218,10 +243,11 @@ def run_voice_session(
 
         say(outcome.user_message)
 
-        if outcome.user_message.strip():
+        falado = speech_for_outcome(outcome)
+        if falado.strip():
             t2 = time.perf_counter()
             try:
-                path = spk(outcome.user_message, voice_config)
+                path = spk(falado, voice_config)
                 if path is not None:
                     try:
                         path.unlink(missing_ok=True)

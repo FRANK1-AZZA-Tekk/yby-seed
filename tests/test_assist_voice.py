@@ -97,7 +97,9 @@ def test_voice_o_segundo_seleciona_nao_abre(tmp_path: Path, monkeypatch) -> None
         max_turns=10,
     )
     assert state.turn_index >= 1
-    assert any("Não abri" in t for t in spoken)
+    assert any("item" in t for t in spoken)
+    assert all("Não abri" not in t for t in spoken)
+    assert all("a-relatorio" not in t and "b-relatorio" not in t for t in spoken)
 
 
 def _typed_confirm(
@@ -449,6 +451,245 @@ def test_tts_falha_nao_repete_acao(tmp_path: Path, monkeypatch) -> None:
         max_turns=5,
     )
     assert launches == [("obsidian",)]
+
+
+def _voice_turn(
+    session: AssistSession,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    saida: list[str],
+    falado: list[str],
+    typed: str = "s",
+) -> None:
+    monkeypatch.setattr("src.assist.voice_loop.check_mic", lambda: (True, "ok"))
+    monkeypatch.setattr("src.assist.voice_loop.check_stt", lambda: (True, "ok"))
+    transcripts = iter([TranscriptResult("pedido"), TranscriptResult("sair")])
+
+    def fake_record(config, **_k):  # noqa: ANN001
+        path = tmp_path / "turno.wav"
+        path.write_bytes(b"RIFF")
+        return path
+
+    run_voice_session(
+        session,
+        _vcfg(),
+        input_fn=lambda _p="": typed,
+        output_fn=saida.append,
+        record_fn=fake_record,
+        transcribe_fn=lambda *_a, **_k: next(transcripts),
+        speak_fn=lambda text, _cfg: falado.append(text),
+        tty_fn=lambda: True,
+        max_turns=2,
+    )
+
+
+def _assert_terminal_completo(saida: list[str], sentinela: str) -> None:
+    texto = "\n".join(saida)
+    assert sentinela in texto
+    assert "[proposta:" in texto
+
+
+def _assert_fala_sem_segredo(falado: list[str], *sentinelas: str) -> None:
+    junto = "\n".join(falado)
+    assert falado, "o turno precisa falar o estado"
+    for sentinela in sentinelas:
+        assert sentinela not in junto
+    assert "[proposta:" not in junto
+
+
+def test_voz_nao_fala_args_de_app_arquivo_vault_e_lembrete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = "SEGREDO-APP-123"
+    query = "SEGREDO-Q-123"
+    vault_q = "SEGREDO-VAULT-123"
+    lembrete = "SEGREDO-LEM-123"
+    launches: list[tuple[str, ...]] = []
+    root = tmp_path / "docs"
+    root.mkdir()
+    (root / f"{query}.txt").write_text("1", encoding="utf-8")
+
+    class _Hit:
+        name = "SEGREDO-NOTA-123"
+        score = 0.9
+
+    class _Vault:
+        def search(self, query: str, k: int = 3) -> list[_Hit]:
+            return [_Hit()]
+
+    cfg = AssistConfig(
+        apps={app: AppEntry(argv=("obsidian",))},
+        search_roots=(root,),
+        routines={},
+        reminders_path=tmp_path / "r.json",
+        audit_log_path=tmp_path / "a.jsonl",
+        ollama_base_url="http://127.0.0.1:9",
+        ollama_timeout=1.0,
+    )
+    casos = [
+        (
+            ToolProposal("app.open", {"name": app}, "ollama"),
+            app,
+            None,
+        ),
+        (
+            ToolProposal("files.find", {"query": query, "limit": 10}, "ollama"),
+            query,
+            None,
+        ),
+        (
+            ToolProposal("vault.search", {"query": vault_q, "k": 3}, "ollama"),
+            vault_q,
+            _Vault(),
+        ),
+        (
+            ToolProposal(
+                "reminder.create",
+                {
+                    "text": lembrete,
+                    "date": "2026-12-01",
+                    "time": "10:00",
+                    "tz": "UTC",
+                },
+                "ollama",
+            ),
+            lembrete,
+            None,
+        ),
+    ]
+    for proposta, sentinela, vault in casos:
+        saida: list[str] = []
+        falado: list[str] = []
+        session = AssistSession(
+            config=cfg,
+            planner=ScriptedAssistPlanner([proposta]),
+            launcher=lambda argv: launches.append(tuple(argv)),
+            vault=vault,  # type: ignore[arg-type]
+            reminder_store=ReminderStore(tmp_path / "r.json"),
+        )
+        _voice_turn(session, tmp_path, monkeypatch, saida=saida, falado=falado)
+        _assert_terminal_completo(saida, sentinela)
+        extras = ("SEGREDO-NOTA-123",) if proposta.tool == "vault.search" else ()
+        _assert_fala_sem_segredo(falado, sentinela, *extras)
+        if proposta.tool == "files.find":
+            assert any("1" in t for t in falado)
+
+
+def test_voz_falha_recusa_e_confirmacao_negada_falam_frase_fixa(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    falha = "SEGREDO-FALHA-123"
+    recusa = "SEGREDO-RECUSA-123"
+    negado = "SEGREDO-NEGADO-123"
+
+    def boom(_argv):  # noqa: ANN001
+        raise OSError(falha)
+
+    casos = [
+        (
+            AssistSession(
+                config=_cfg(tmp_path),
+                planner=ScriptedAssistPlanner(
+                    [ToolProposal("app.open", {"name": "obsidian"}, "ollama")]
+                ),
+                launcher=boom,
+            ),
+            falha,
+            "s",
+        ),
+        (
+            AssistSession(
+                config=_cfg(tmp_path),
+                planner=ScriptedAssistPlanner(
+                    [ToolProposal("app.open", {"name": recusa}, "ollama")]
+                ),
+                launcher=lambda _argv: None,
+            ),
+            recusa,
+            "s",
+        ),
+        (
+            AssistSession(
+                config=_cfg(tmp_path),
+                planner=ScriptedAssistPlanner(
+                    [
+                        ToolProposal(
+                            "reminder.create",
+                            {
+                                "text": negado,
+                                "date": "2026-12-01",
+                                "time": "10:00",
+                                "tz": "UTC",
+                            },
+                            "ollama",
+                        )
+                    ]
+                ),
+                reminder_store=ReminderStore(tmp_path / "neg.json"),
+            ),
+            negado,
+            "n",
+        ),
+    ]
+    frases: list[str] = []
+    for session, sentinela, typed in casos:
+        saida: list[str] = []
+        falado: list[str] = []
+        _voice_turn(
+            session,
+            tmp_path,
+            monkeypatch,
+            saida=saida,
+            falado=falado,
+            typed=typed,
+        )
+        _assert_terminal_completo(saida, sentinela)
+        _assert_fala_sem_segredo(falado, sentinela)
+        assert len(falado) == 1
+        assert falado[0] == "Não executei."
+        frases.append(falado[0])
+    assert frases == ["Não executei.", "Não executei.", "Não executei."]
+
+
+def test_voz_chat_e_clarify_falam_o_texto(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for tool, chave, sentinela in (
+        ("chat", "text", "SEGREDO-CHAT-123"),
+        ("clarify", "question", "SEGREDO-CLAR-123"),
+    ):
+        saida: list[str] = []
+        falado: list[str] = []
+        session = AssistSession(
+            config=_cfg(tmp_path),
+            planner=ScriptedAssistPlanner(
+                [ToolProposal(tool, {chave: sentinela}, "ollama")]
+            ),
+        )
+        _voice_turn(session, tmp_path, monkeypatch, saida=saida, falado=falado)
+        assert any(sentinela in t for t in falado)
+        assert all("[proposta:" not in t for t in falado)
+
+
+def test_fala_desconhecida_usa_frase_fixa() -> None:
+    from src.assist.types import PolicyDecision, ToolResult, TurnOutcome
+    from src.assist.voice_loop import speech_for_outcome
+
+    outcome = TurnOutcome(
+        ToolProposal("ferramenta.nova", {"alvo": "SEGREDO-DESC-123"}, "ollama"),
+        PolicyDecision("allow", "SEGREDO-DESC-123"),
+        ToolResult(
+            ok=True,
+            tool="ferramenta.nova",
+            narration="abri SEGREDO-DESC-123",
+        ),
+        "[proposta:ollama] ferramenta.nova {'alvo': 'SEGREDO-DESC-123'}",
+    )
+    falado = speech_for_outcome(outcome)
+    assert falado == "Feito."
+    assert "SEGREDO-DESC-123" not in falado
+    assert "[proposta:" not in falado
 
 
 def test_timing_sem_conteudo() -> None:
