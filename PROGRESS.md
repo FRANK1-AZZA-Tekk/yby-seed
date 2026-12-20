@@ -4,16 +4,16 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-16 (Agent Feed + extensões plugáveis). **Branch:** `cursor/yby-agent-feed-extensions-473c` (rebase local sobre `main` @ `760d0da`, já com #226/#223).
+**Atualizado:** 2026-12-20 (camadas OpenJarvis no PC Hub). **Branch:** `cursor/openjarvis-local-layers-c308`.
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | Adaptar padrões Taku OS (Feed / skills / plugins / models / harnesses) ao YBY offline-first. |
-| **Branch** | `cursor/yby-agent-feed-extensions-473c` |
+| **Tarefa desta linha** | Fast Path, scrubber de egresso e pilot AT-SPI no `yby-seed`. |
+| **Branch** | `cursor/openjarvis-local-layers-c308` |
 | **Validação local** | `pytest` nos testes novos + `make doctor` / `make lint` / `make test`. |
-| **Entrega** | `src/yby/feed`, `src/yby/extensions`, catálogos `plugins/` `models/` `harnesses/`, skill `system-intent-control`, UI C-FEED (U0), docs em `docs/architecture/yby-agent-feed-and-plugins.md`. |
-| **Pendência real** | Merge do PR; smoke com Mosquitto real no PC Hub (opcional). |
-| **Próxima sugerida** | Ligar ingestão MQTT subscribe `yby/feed/#` ao broker do host; perfis LiteLLM ↔ `models/*.yaml`. |
+| **Entrega** | `src/yby_seed/` (`scrubber`, `fast_path`, `pilot`), integração em `ask`/`HybridEngine`, doc `docs/architecture-openjarvis-adaptations.md`. |
+| **Pendência real** | Review do PR; smoke AT-SPI real no PC Hub (opcional, `python3-pyatspi`). |
+| **Próxima sugerida** | Ligar InputMonitor real (Esc/mouse) no desktop do hub, ainda com dry-run nos testes. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
 ## Checklist de aceite do núcleo (consolidado)

@@ -59,6 +59,6 @@ Textos úteis como referência, **desatualizados** em relação a D3–D15. Não
 
 ## Docs ativos adicionais
 
-`BACKUP.md`, `EVAL_RAG.md`, `IOT.md`, `LEARNING.md`, `PHASE-P*.md`, `CLOUD_USAGE_SPEC.md`, `SOURCE_SURVEY.md`, `SENSES-ROADMAP.md`, `PROMPT-TEMPLATE.md`, `diagrams/`, `schemas/`, `syncthing/`, `tutorials/`, `integrations/`.
+`BACKUP.md`, `EVAL_RAG.md`, `IOT.md`, `LEARNING.md`, `PHASE-P*.md`, `CLOUD_USAGE_SPEC.md`, `SOURCE_SURVEY.md`, `SENSES-ROADMAP.md`, `PROMPT-TEMPLATE.md`, `architecture-openjarvis-adaptations.md`, `diagrams/`, `schemas/`, `syncthing/`, `tutorials/`, `integrations/`.
 
 Homônimos: `ARCHITECTURE.md` / `SECURITY.md` / `ROADMAP.md` **na raiz** são os vigentes; cópias antigas em `docs/` foram para `archive/historical/` quando aplicável.

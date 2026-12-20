@@ -13,7 +13,7 @@ Usuário
   ↓
 yby.py → src/main.py (Click)
   ├─ ask [--heavy] [--voice]
-  │     → src/engine (HybridEngine: Ollama, cache, roteamento, budget)
+  │     → src/yby_seed (Fast Path → Scrubber) → src/engine (HybridEngine: Ollama, cache, roteamento, budget)
   │     → nuvem OpenRouter (primária) se pesado/explícito; sem failover auto → Grok (D12, #42)
   ├─ run "cmd"
   │     → src/safety (allowlist + sim/não) → src/actions (subprocess, timeout)

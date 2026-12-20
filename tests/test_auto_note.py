@@ -107,7 +107,7 @@ def test_ask_grava_nota_automatica_em_resposta_memorizavel(
 @pytest.mark.parametrize(
     ("prompt", "reply_text"),
     [
-        ("que horas são?", "Agora são 14h30 no relógio local."),
+        ("tudo bem?", "Tudo certo por aqui."),
         ("oi", "Olá! Como posso ajudar hoje?"),
         ("explica uma lista", "Uma lista guarda itens em ordem."),
         ("Que horas são agora?", "Sem acesso ao relógio, mas sempre uso o horário local."),
@@ -417,7 +417,7 @@ def test_caminho_rapido_palavras_chave_nao_chama_llm(
 @pytest.mark.parametrize(
     ("prompt", "reply_text"),
     [
-        ("que horas são?", "Agora são 14h30 no relógio local."),
+        ("tudo bem?", "Tudo certo por aqui."),
         ("oi", "Olá! Como posso ajudar hoje?"),
         ("explica uma lista", "Uma lista guarda itens em ordem."),
         ("o que é Python?", "Python é uma linguagem de programação interpretada."),

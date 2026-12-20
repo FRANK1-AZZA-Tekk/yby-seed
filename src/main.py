@@ -62,6 +62,7 @@ from src.voice.session import VoiceError, listen_once
 from src.voice.tts import TtsError, speak
 from src.yby_machine.compiler import write_pwa
 from src.yby_machine.translator import prompt_to_spec_result
+from src.yby_seed.ingress import resolve_fast_path
 
 _LOG_READY = False
 
@@ -232,6 +233,13 @@ def ask(
             err=True,
         )
         raise SystemExit(1)
+
+    load_dotenv(override=False)
+    fast = resolve_fast_path(texto)
+    if fast is not None:
+        click.echo("modelo: local fast_path (camada_zero)", err=True)
+        click.echo(fast.output)
+        return
 
     engine = build_engine()
     try:
