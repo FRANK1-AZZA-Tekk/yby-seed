@@ -14,6 +14,7 @@ Pacote Python do YBY SEED (`pythonpath = ["."]` no `pyproject.toml`). Entrada CL
 | `platform/` | hub keepalive (serviço systemd) |
 | `evo/` | observabilidade local v0.1 (relatórios; sem aplicar código) |
 | `security/ast_guard.py` | guarda de código gerado |
+| `yby_seed/` | Fast Path, scrubber de egresso e pilot AT-SPI (PC Hub) |
 | `main.py` | Click CLI |
 
 ## Presente no disco, fora do `ask`

@@ -50,6 +50,8 @@ from src.engine.providers import (
 from src.engine.routing import RouteDecision, decide_route
 from src.security.cloud_authz import CODE_BLOCKED_AUTHZ, check_cloud_prompt
 from src.security.cloud_sanitizer import SanitizeResult, sanitize_for_cloud
+from src.yby_seed.ingress import resolve_fast_path
+from src.yby_seed.security.scrubber import scrub_enabled, scrub_text
 
 SYSTEM_PROMPT = (
     "Você é o YBY SEED, um exocórtex pessoal. "
@@ -153,6 +155,15 @@ class HybridEngine:
         explicit_heavy: bool = False,
         explicit_local_fallback: bool = False,
     ) -> EngineReply:
+        fast = resolve_fast_path(prompt)
+        if fast is not None:
+            return EngineReply(
+                fast.output,
+                "local",
+                "fast_path",
+                ("camada_zero",),
+                None,
+            )
         decision = route_decision_from_config(
             self.config,
             prompt,
@@ -673,10 +684,16 @@ class HybridEngine:
         """Trim + sanitize antes de cache/HTTP (nunca enviar segredos/PII crus)."""
 
         trimmed = trim_context(prompt, self.config.cloud_max_chars)
+        scrub_count = 0
+        if scrub_enabled():
+            scrubbed = scrub_text(trimmed)
+            trimmed = scrubbed.sanitized_text
+            scrub_count = scrubbed.total
         stats = sanitize_for_cloud(trimmed)
-        if stats.enabled and stats.redactions > 0:
+        redactions = stats.redactions + scrub_count
+        if (stats.enabled and stats.redactions > 0) or scrub_count > 0:
             self._sanitize_notice = (
-                f"Nuvem: {stats.redactions} dado(s) sensível(is) redactado(s) no envio."
+                f"Nuvem: {redactions} dado(s) sensível(is) redactado(s) no envio."
             )
         else:
             self._sanitize_notice = None
