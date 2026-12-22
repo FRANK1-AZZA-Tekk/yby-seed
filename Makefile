@@ -46,7 +46,7 @@ doctor:
 	PYTHONPATH=. $(PY) scripts/doctor.py
 
 lint:
-	PYTHONPATH=. $(PY) -m ruff check src tests
+	PYTHONPATH=. $(PY) -m ruff check src tests router_updater
 
 test:
 	PYTHONPATH=. $(PY) -m pytest tests -q

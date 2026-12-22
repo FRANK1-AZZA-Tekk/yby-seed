@@ -1,0 +1,42 @@
+{
+  "week": "2026-12-21",
+  "sources": ["boletim-semanal-exemplo"],
+  "lanes": {
+    "fast_worker": [
+      {
+        "model_name": "Muse Ember 1.1",
+        "quality_score_0_100": 78,
+        "price_in_1m_usd": 0.07,
+        "price_out_1m_usd": 0.35,
+        "context_tokens": 1048576,
+        "is_free": false,
+        "is_tee": false,
+        "why": "bom equilíbrio de latência e qualidade para tarefas curtas"
+      }
+    ],
+    "coding_exec": [
+      {
+        "model_name": "Claude Sonnet 5.6",
+        "quality_score_0_100": 90,
+        "price_in_1m_usd": 2.0,
+        "price_out_1m_usd": 10.0,
+        "context_tokens": 1000000,
+        "is_free": false,
+        "is_tee": false,
+        "why": "qualidade alta em correção de código"
+      }
+    ],
+    "private_code": [
+      {
+        "model_name": "Qwen4 35B A3B (TEE)",
+        "quality_score_0_100": 74,
+        "price_in_1m_usd": 0.029,
+        "price_out_1m_usd": 0.175,
+        "context_tokens": 262144,
+        "is_free": false,
+        "is_tee": true,
+        "why": "TEE explícito no catálogo"
+      }
+    ]
+  }
+}

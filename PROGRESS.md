@@ -4,16 +4,16 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-16 (Agent Feed + extensões plugáveis). **Branch:** `cursor/yby-agent-feed-extensions-473c` (rebase local sobre `main` @ `760d0da`, já com #226/#223).
+**Atualizado:** 2026-12-22 (router_updater OpenRouter por lane). **Branch:** `cursor/router-updater-openrouter-2d4f`.
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | Adaptar padrões Taku OS (Feed / skills / plugins / models / harnesses) ao YBY offline-first. |
-| **Branch** | `cursor/yby-agent-feed-extensions-473c` |
-| **Validação local** | `pytest` nos testes novos + `make doctor` / `make lint` / `make test`. |
-| **Entrega** | `src/yby/feed`, `src/yby/extensions`, catálogos `plugins/` `models/` `harnesses/`, skill `system-intent-control`, UI C-FEED (U0), docs em `docs/architecture/yby-agent-feed-and-plugins.md`. |
-| **Pendência real** | Merge do PR; smoke com Mosquitto real no PC Hub (opcional). |
-| **Próxima sugerida** | Ligar ingestão MQTT subscribe `yby/feed/#` ao broker do host; perfis LiteLLM ↔ `models/*.yaml`. |
+| **Tarefa desta linha** | Atualizador semanal e roteador local por lane, teto US$ 10, sem reescrever o `ask`. |
+| **Branch** | `cursor/router-updater-openrouter-2d4f` |
+| **Validação local** | `make doctor` / `make lint` / `make test`; `fetch` + `update --dry-run`. |
+| **Entrega** | `router_updater/`, `config/lanes.seed.json`, `README_ROUTER.md`, testes e unidades systemd (não habilitadas). |
+| **Pendência real** | Revisão do PR; plugar `select_route` no HybridEngine só com pedido explícito. |
+| **Próxima sugerida** | Preencher `data/external_rankings.json` e rodar `update --apply` no PC Hub. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
 ## Checklist de aceite do núcleo (consolidado)

@@ -1,0 +1,14 @@
+[Unit]
+Description=YBY SEED atualização semanal do roteador OpenRouter
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=__YBY_ROOT__
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=__YBY_ROOT__
+EnvironmentFile=-__YBY_ROOT__/.env
+ExecStart=__YBY_PYTHON__ -m router_updater.cli fetch
+ExecStart=__YBY_PYTHON__ -m router_updater.cli update --apply
+# Apenas o arquivo da unidade. Não habilitar automaticamente.

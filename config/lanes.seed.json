@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "lanes": {
+    "tool_routing": {
+      "weights": {"quality": 0.20, "reliability": 0.30, "cost": 0.20, "latency": 0.30},
+      "min_context": 8000,
+      "max_cost_per_call_usd": 0.010,
+      "requires_tee": false,
+      "allow_free": true,
+      "allow_auto_escalate": true,
+      "require_tools": true,
+      "token_profile": {"prompt": 800, "completion": 200},
+      "seed_candidates": [
+        "Toolcall Fast (free)",
+        "Toolcall (free)",
+        "Muse Ember 1.1",
+        "Mistral 5 Nano"
+      ]
+    },
+    "fast_worker": {
+      "weights": {"quality": 0.20, "reliability": 0.25, "cost": 0.25, "latency": 0.30},
+      "min_context": 8000,
+      "max_cost_per_call_usd": 0.010,
+      "requires_tee": false,
+      "allow_free": true,
+      "allow_auto_escalate": true,
+      "token_profile": {"prompt": 1200, "completion": 400},
+      "seed_candidates": [
+        "Muse Ember 1.1",
+        "Hy4 flash",
+        "Flint 1.1 (free)",
+        "Mistral 5 Flash"
+      ]
+    },
+    "repo_memory": {
+      "weights": {"quality": 0.40, "reliability": 0.25, "cost": 0.15, "latency": 0.20},
+      "min_context": 500000,
+      "max_cost_per_call_usd": 0.050,
+      "requires_tee": false,
+      "allow_free": true,
+      "allow_auto_escalate": true,
+      "token_profile": {"prompt": 8000, "completion": 800},
+      "seed_candidates": [
+        "SubQ Savant 1.5",
+        "Gemini Helium",
+        "Gemini 4 Neon"
+      ]
+    },
+    "data_analysis": {
+      "weights": {"quality": 0.40, "reliability": 0.25, "cost": 0.20, "latency": 0.15},
+      "min_context": 32000,
+      "max_cost_per_call_usd": 0.050,
+      "requires_tee": false,
+      "allow_free": true,
+      "allow_auto_escalate": true,
+      "token_profile": {"prompt": 4000, "completion": 800},
+      "seed_candidates": [
+        "MiMo-V2.6-Flash-MOPD",
+        "Hy4 flash",
+        "Gemini Helium",
+        "GPT-6.2 Sol"
+      ]
+    },
+    "coding_exec": {
+      "weights": {"quality": 0.40, "reliability": 0.30, "cost": 0.15, "latency": 0.15},
+      "min_context": 32000,
+      "max_cost_per_call_usd": 0.050,
+      "requires_tee": false,
+      "allow_free": true,
+      "allow_auto_escalate": true,
+      "token_profile": {"prompt": 3000, "completion": 1000},
+      "seed_candidates": [
+        "Gemini Helium",
+        "Claude Sonnet 5.6",
+        "Flint 1.1 (free)"
+      ]
+    },
+    "hard_reasoning": {
+      "weights": {"quality": 0.50, "reliability": 0.25, "cost": 0.10, "latency": 0.15},
+      "min_context": 200000,
+      "max_cost_per_call_usd": 0.080,
+      "requires_tee": false,
+      "allow_free": true,
+      "allow_auto_escalate": true,
+      "token_profile": {"prompt": 2500, "completion": 1200},
+      "seed_candidates": [
+        "Claude Opus 5.6",
+        "GPT-6.3 Astra",
+        "Gemini 4 Neon"
+      ]
+    },
+    "private_code": {
+      "weights": {"quality": 0.30, "reliability": 0.40, "cost": 0.15, "latency": 0.15},
+      "min_context": 32000,
+      "max_cost_per_call_usd": 0.030,
+      "requires_tee": true,
+      "allow_free": false,
+      "allow_auto_escalate": true,
+      "token_profile": {"prompt": 3000, "completion": 1000},
+      "seed_candidates": [
+        "DeepSeek V4.1 Flash 1214 (TEE)",
+        "Amazon Ergo (TEE)",
+        "Qwen4 35B A3B (TEE)"
+      ]
+    },
+    "voice_stt": {
+      "weights": {"quality": 0.25, "reliability": 0.30, "cost": 0.20, "latency": 0.25},
+      "min_context": 0,
+      "max_cost_per_call_usd": 0.020,
+      "requires_tee": false,
+      "allow_free": true,
+      "allow_auto_escalate": true,
+      "required_output": "transcription",
+      "token_profile": {"prompt": 200, "completion": 200},
+      "seed_candidates": [
+        "Realtime STT-1.5 (free)",
+        "Realtime STT-1.5",
+        "Scribe v3 Live"
+      ]
+    },
+    "media_draft_image": {
+      "weights": {"quality": 0.35, "reliability": 0.25, "cost": 0.25, "latency": 0.15},
+      "min_context": 0,
+      "max_cost_per_call_usd": 0.040,
+      "requires_tee": false,
+      "allow_free": true,
+      "allow_auto_escalate": false,
+      "required_output": "image",
+      "token_profile": {"prompt": 200, "completion": 50},
+      "seed_candidates": [
+        "Recraft V4.1 Flash V2",
+        "Muse Image 2",
+        "Nano Banana 3"
+      ]
+    },
+    "media_draft_video": {
+      "weights": {"quality": 0.35, "reliability": 0.25, "cost": 0.25, "latency": 0.15},
+      "min_context": 0,
+      "max_cost_per_call_usd": 0.080,
+      "requires_tee": false,
+      "allow_free": true,
+      "allow_auto_escalate": false,
+      "required_output": "video",
+      "token_profile": {"prompt": 200, "completion": 20},
+      "seed_candidates": [
+        "mischief 2",
+        "Seedance 2.5 Flash"
+      ]
+    },
+    "media_final_image": {
+      "weights": {"quality": 0.50, "reliability": 0.25, "cost": 0.15, "latency": 0.10},
+      "min_context": 0,
+      "max_cost_per_call_usd": 0.100,
+      "requires_tee": false,
+      "allow_free": true,
+      "allow_auto_escalate": true,
+      "required_output": "image",
+      "token_profile": {"prompt": 250, "completion": 50},
+      "seed_candidates": [
+        "Nano Banana 3",
+        "Muse Image 2"
+      ]
+    },
+    "media_final_video": {
+      "weights": {"quality": 0.50, "reliability": 0.25, "cost": 0.15, "latency": 0.10},
+      "min_context": 0,
+      "max_cost_per_call_usd": 0.150,
+      "requires_tee": false,
+      "allow_free": true,
+      "allow_auto_escalate": true,
+      "required_output": "video",
+      "token_profile": {"prompt": 250, "completion": 20},
+      "seed_candidates": [
+        "Seedance 2.6",
+        "Muse Video 2"
+      ]
+    }
+  }
+}
