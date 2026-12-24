@@ -20,6 +20,8 @@ Licença: MIT
 
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, WebSocket, HTTPException
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from asyncio import Queue
 from typing import List, Dict, Any
 import asyncio
@@ -118,6 +120,13 @@ def _guard(headers) -> None:
     allowed, status, detail = check_token(headers, settings.GATEWAY_TOKEN)
     if not allowed:
         raise HTTPException(status_code=status, detail=detail)
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_as_400(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Mantém 400 no payload inválido (contrato HTTP anterior ao modelo Pydantic)."""
+
+    return JSONResponse(status_code=400, content={"detail": exc.errors()})
 
 
 @app.post("/telemetry")

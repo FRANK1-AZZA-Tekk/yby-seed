@@ -42,19 +42,31 @@ def _probe_isolation(argv: list[str]) -> bool:
     return completed.returncode == 0
 
 
+_ISOLATION_PREFIX_CACHE: list[str] | None | bool = False
+
+
 def _network_isolation_prefix() -> list[str] | None:
     """Retorna o prefixo de isolamento de rede, ou None se o kernel recusar."""
 
+    global _ISOLATION_PREFIX_CACHE
+    if _ISOLATION_PREFIX_CACHE is not False:
+        return _ISOLATION_PREFIX_CACHE  # type: ignore[return-value]
+
+    prefix: list[str] | None = None
     if shutil.which("bwrap") and _probe_isolation(
         ["bwrap", "--unshare-net", "--ro-bind", "/", "/", "--", "true"]
     ):
-        return ["bwrap", "--unshare-net", "--die-with-parent", "--ro-bind", "/", "/", "--"]
-    unshare = shutil.which("unshare")
-    if unshare and _probe_isolation([unshare, "-n", "true"]):
-        return [unshare, "-n", "--"]
-    if unshare and _probe_isolation([unshare, "--user", "--map-root-user", "-n", "true"]):
-        return [unshare, "--user", "--map-root-user", "-n", "--"]
-    return None
+        prefix = ["bwrap", "--unshare-net", "--die-with-parent", "--ro-bind", "/", "/", "--"]
+    else:
+        unshare = shutil.which("unshare")
+        if unshare and _probe_isolation([unshare, "-n", "true"]):
+            prefix = [unshare, "-n", "--"]
+        elif unshare and _probe_isolation(
+            [unshare, "--user", "--map-root-user", "-n", "true"]
+        ):
+            prefix = [unshare, "--user", "--map-root-user", "-n", "--"]
+    _ISOLATION_PREFIX_CACHE = prefix
+    return prefix
 
 
 class SandboxExecutor:

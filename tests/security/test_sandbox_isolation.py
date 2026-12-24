@@ -45,6 +45,7 @@ def test_sem_isolamento_recusa_quando_rede_desligada(monkeypatch: pytest.MonkeyP
         "src.security.sandbox_executor._network_isolation_prefix",
         lambda: None,
     )
+    monkeypatch.setattr("src.security.sandbox_executor._ISOLATION_PREFIX_CACHE", None)
     sandbox = SandboxExecutor(timeout=2, network_enabled=False)
     result = sandbox.execute("print(1)\n")
     assert result["success"] is False

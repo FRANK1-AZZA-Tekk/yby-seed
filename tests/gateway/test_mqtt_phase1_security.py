@@ -108,4 +108,4 @@ def test_telemetry_http_rejeita_payload_sem_metrics(monkeypatch: pytest.MonkeyPa
         json={"device_id": "w1", "timestamp": "t"},
         headers={"Authorization": "Bearer tok-gw"},
     )
-    assert res.status_code in {400, 422}
+    assert res.status_code == 400
