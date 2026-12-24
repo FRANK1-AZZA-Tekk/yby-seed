@@ -1,12 +1,13 @@
-# Opcional: Qdrant para RAG legado (src/rag) e serviços da malha de 4 nós (--profile mesh).
+# Opcional: Qdrant legado (deprecated; ver docs/VECTOR_STORE_MVP.md) e malha (--profile mesh).
 # O núcleo v1 (yby ask) não exige Docker — D5.
 #
 # NÃO é o Compose canônico do ecossistema — use yby-core/docker-compose.yml.
 # Colisões se ambos subirem: Qdrant :6333 (core também); SurrealDB core :8000 vs
 # cockpit/orch seed em :8000; Mosquitto mesh :1883. Remapeie portas ou pare um dos stacks.
+# Soma de mem_limit dos serviços < 6 GB (reserva RAM/VRAM para o Ollama no Hub).
 services:
   qdrant:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant:v1.16.3
     container_name: yby-qdrant
     restart: unless-stopped
     ports:
@@ -14,24 +15,35 @@ services:
     volumes:
       - ./data/qdrant:/qdrant/storage
     mem_limit: 1g
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,nosuid,nodev
 
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:0.8.7-pg16
     container_name: yby-pgvector
     profiles: ["mesh"]
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${YBY_PG_DB:-yby_mesh}
       POSTGRES_USER: ${YBY_PG_USER:-yby}
-      POSTGRES_PASSWORD: ${YBY_PG_PASSWORD:-changeme-local-only}
+      POSTGRES_PASSWORD: ${YBY_PG_PASSWORD:?YBY_PG_PASSWORD obrigatório}
     ports:
       - "${YBY_BIND_HOST:-127.0.0.1}:5432:5432"
     volumes:
       - ./data/postgres:/var/lib/postgresql/data
     mem_limit: 1g
+    cap_drop: ["ALL"]
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=64m,nosuid,nodev
+      - /var/run/postgresql:size=16m,nosuid,nodev
 
   redis:
-    image: redis:7-alpine
+    image: redis:7.4.12-alpine
     container_name: yby-redis
     profiles: ["mesh"]
     restart: unless-stopped
@@ -41,9 +53,14 @@ services:
     volumes:
       - ./data/redis:/data
     mem_limit: 256m
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,nosuid,nodev
 
   mosquitto:
-    image: eclipse-mosquitto:2
+    image: eclipse-mosquitto:2.1.4-alpine
     container_name: yby-mosquitto
     profiles: ["mesh"]
     restart: unless-stopped
@@ -51,7 +68,15 @@ services:
       - "${YBY_BIND_HOST:-127.0.0.1}:1883:1883"
     volumes:
       - ./data/mosquitto:/mosquitto/data
+      - ./config/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./config/mosquitto/acl:/mosquitto/config/acl:ro
+      - ./config/mosquitto/passwd:/mosquitto/config/passwd:ro
     mem_limit: 128m
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,nosuid,nodev
 
   # Sandbox REA (opt-in): `docker compose --profile rea run --rm -T rea-sandbox`
   # Somente leitura, sem rede, sem capabilities. Coloque dumps em ./data/firmware.
