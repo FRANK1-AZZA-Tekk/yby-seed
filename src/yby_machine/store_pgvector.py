@@ -78,6 +78,13 @@ class PgVectorSpecStore:
                 )
                 """
             )
+            await cur.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_yby_machine_apps_embedding_hnsw
+                ON yby_machine_apps
+                USING hnsw (embedding vector_cosine_ops)
+                """
+            )
         await conn.commit()
         self._schema_ready = True
 
@@ -93,6 +100,7 @@ class PgVectorSpecStore:
                 await self._ensure_schema(conn)
                 lit = _vector_literal(embedding)
                 async with conn.cursor() as cur:
+                    await cur.execute("SET hnsw.iterative_scan = relaxed_order")
                     await cur.execute(
                         """
                         SELECT

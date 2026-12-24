@@ -241,6 +241,13 @@ class PgVectorObsidianStore:
                     )
                     """
                 )
+                await cur.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_yby_obsidian_chunks_embedding_hnsw
+                    ON yby_obsidian_chunks
+                    USING hnsw (embedding vector_cosine_ops)
+                    """
+                )
             await conn.commit()
         finally:
             await conn.close()
@@ -351,6 +358,7 @@ class PgVectorObsidianStore:
             where_sql = " AND ".join(where_clauses)
 
             async with conn.cursor() as cur:
+                await cur.execute("SET hnsw.iterative_scan = relaxed_order")
                 await cur.execute(
                     f"""
                     SELECT

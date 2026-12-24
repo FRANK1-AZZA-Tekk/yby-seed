@@ -41,7 +41,7 @@ Orquestração LangGraph/MQTT permanece em **yby-core** (repositório separado, 
 
 | Serviço | Função | Estado no repo |
 |---|---|---|
-| Qdrant | Memória semântica / RAG | Compose opcional, só legado RAG |
+| Qdrant | Memória semântica / RAG | Deprecated; MVP vetorial = pgvector ([docs/VECTOR_STORE_MVP.md](docs/VECTOR_STORE_MVP.md)) |
 | FastAPI | API em `src/gateway` | Legado, não é o núcleo |
 | PostgreSQL / Redis | Histórico / filas | Mencionados em docs antigos; não no caminho `ask` |
 

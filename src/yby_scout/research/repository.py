@@ -273,6 +273,7 @@ class ResearchRepository:
         conn = await self._connect()
         try:
             async with conn.cursor() as cur:
+                await cur.execute("SET hnsw.iterative_scan = relaxed_order")
                 await cur.execute(
                     """
                     SELECT id, url, domain, trust_tier, title, content_md, content_hash,
@@ -309,6 +310,7 @@ class ResearchRepository:
         conn = await self._connect()
         try:
             async with conn.cursor() as cur:
+                await cur.execute("SET hnsw.iterative_scan = relaxed_order")
                 await cur.execute(
                     f"""
                     SELECT id, debate_id, repo_name, branch_name, pr_url, pytest_passed,

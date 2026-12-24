@@ -121,6 +121,13 @@ class PgVectorEdgeStore:
                     )
                     """
                 )
+                await cur.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_yby_edge_events_embedding_hnsw
+                    ON yby_edge_events
+                    USING hnsw (embedding vector_cosine_ops)
+                    """
+                )
             await conn.commit()
         finally:
             await conn.close()
@@ -189,6 +196,7 @@ class PgVectorEdgeStore:
         try:
             vec_literal = _format_pgvector(query_embedding)
             async with conn.cursor() as cur:
+                await cur.execute("SET hnsw.iterative_scan = relaxed_order")
                 await cur.execute(
                     """
                     SELECT
