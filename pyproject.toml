@@ -4,7 +4,7 @@ version = "0.2.0"
 description = "YBY SEED — Local-first cognitive hub and 4-node edge mesh"
 requires-python = ">=3.11"
 dependencies = [
-    "litellm>=1.40.0",
+    "litellm>=1.83.10,!=1.107.0,<1.116",
     "pydantic>=2.5.0",
     "python-dotenv>=1.0.0",
     "click>=8.1.0",
