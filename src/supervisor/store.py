@@ -107,10 +107,43 @@ class SupervisorStore:
         self.root = self.state_dir / "supervisor"
         self.apps_dir = self.root / "apps"
         self.events_path = self.root / "events.jsonl"
+        self.approvals_path = self.root / "pending_approvals.json"
+        self.staging_dir = self.root / "pending_staging"
         self.retention = max(1, int(retention))
         self.event_max_bytes = event_max_bytes
         self.root.mkdir(parents=True, exist_ok=True)
         self.apps_dir.mkdir(parents=True, exist_ok=True)
+        self.staging_dir.mkdir(parents=True, exist_ok=True)
+
+    def read_approvals(self) -> list[dict[str, Any]]:
+        data = read_json(self.approvals_path)
+        if data is None:
+            return []
+        items = data.get("approvals")
+        if not isinstance(items, list):
+            return []
+        return [item for item in items if isinstance(item, dict)]
+
+    def write_approvals(self, approvals: list[dict[str, Any]]) -> None:
+        atomic_write_json(self.approvals_path, {"approvals": approvals})
+
+    def staging_path(self, approval_id: str) -> Path:
+        cleaned = "".join(ch for ch in (approval_id or "") if ch.isalnum() or ch in "-_")
+        if not cleaned or cleaned != approval_id:
+            raise ValueError("approval_id inválido")
+        return self.staging_dir / cleaned
+
+    def clear_staging(self, approval_id: str) -> None:
+        path = self.staging_path(approval_id)
+        if not path.exists():
+            return
+        for child in sorted(path.rglob("*"), reverse=True):
+            if child.is_file() or child.is_symlink():
+                child.unlink()
+            elif child.is_dir():
+                child.rmdir()
+        if path.exists():
+            path.rmdir()
 
     def app_dir(self, app_id: str) -> Path:
         return self.apps_dir / validate_app_id(app_id)

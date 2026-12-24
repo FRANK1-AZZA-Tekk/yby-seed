@@ -62,7 +62,8 @@ python3 -m http.server 8765 --bind 127.0.0.1
 API HTTP:
 
 ```bash
-PYTHONPATH=. .venv/bin/uvicorn src.yby_machine.http:app --port 8090
+PYTHONPATH=. .venv/bin/uvicorn src.yby_machine.http:app --host 127.0.0.1 --port 8090
+# Cockpit visual (inclui a aba Supervisor & Extism): http://127.0.0.1:8090/cockpit
 # POST http://127.0.0.1:8090/api/machine/generate       {"prompt":"..."}
 # GET  http://127.0.0.1:8090/api/machine/apps
 # GET  http://127.0.0.1:8090/api/machine/apps/{app_id}

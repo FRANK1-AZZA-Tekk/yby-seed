@@ -7,6 +7,7 @@ import hashlib
 import os
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Callable
 
@@ -14,6 +15,7 @@ from src.skills.crystallize import record_skill_outcome
 from src.supervisor.store import STATES, SupervisorStore, default_state_dir, validate_app_id
 from src.yby_machine.permissions import (
     MicroAppPermissions,
+    PermissionDiff,
     build_csp_from_permissions,
     diff_permissions,
     resolve_permissions,
@@ -38,14 +40,24 @@ SECURITY_CODES = {
 
 
 class SupervisorError(RuntimeError):
-    def __init__(self, code: str, message: str, *, status_code: int = 400) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        *,
+        status_code: int = 400,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.status_code = status_code
+        self.extra = extra or {}
 
     def as_dict(self) -> dict[str, Any]:
-        return {"ok": False, "code": self.code, "message": self.message}
+        payload = {"ok": False, "code": self.code, "message": self.message}
+        payload.update(self.extra)
+        return payload
 
 
 def supervisor_from_env() -> Supervisor:
@@ -119,6 +131,9 @@ class Supervisor:
         current = self.store.read_state(app_id)
         current["state"] = state
         current.update(extra)
+        from src.supervisor.store import utc_now
+
+        current["updated_at"] = utc_now()
         self.store.write_state(app_id, current)
         return current
 
@@ -146,16 +161,83 @@ class Supervisor:
             if isinstance(peak, (int, float)):
                 rss_values.append(float(peak))
         backend = ExtismBackend().describe()
+        pending = [
+            item
+            for item in self.store.read_approvals()
+            if item.get("status") == "pending"
+        ]
+        canary_degraded = 0
+        rss_total = 0.0
+        enriched: list[dict[str, Any]] = []
+        for item in apps:
+            app_id = str(item["app_id"])
+            state = self.store.read_state(app_id)
+            current_state = str(state.get("state") or "IDLE")
+            if current_state in {"CANARY", "DEGRADED", "ROLLING_BACK"}:
+                canary_degraded += 1
+            peak = state.get("peak_rss_mb")
+            if isinstance(peak, (int, float)):
+                rss_total += float(peak)
+            active_version = item.get("active_version")
+            sha256 = ""
+            permissions: dict[str, Any] = {}
+            has_wasm = False
+            if active_version:
+                try:
+                    snap = self.store.load_snapshot(app_id, str(active_version))
+                    sha256 = str(snap.get("sha256") or "")
+                    permissions = snap.get("permissions") or {}
+                    has_wasm = snap.get("wasm_path") is not None
+                except Exception:  # noqa: BLE001
+                    sha256 = ""
+            stamps = state.get("failure_timestamps") or []
+            enriched.append(
+                {
+                    **item,
+                    "sha256": sha256,
+                    "has_wasm": has_wasm,
+                    "permissions": permissions,
+                    "failure_count": len(stamps) if isinstance(stamps, list) else 0,
+                    "restart_attempts": int(state.get("restart_attempts") or 0),
+                    "peak_rss_mb": peak if isinstance(peak, (int, float)) else 0,
+                    "updated_at": state.get("updated_at"),
+                    "reason_pt_br": state.get("last_error") or "",
+                }
+            )
+        rollbacks_24h = self._count_rollbacks_24h()
         return {
             "ok": True,
             "apps_active": active,
             "apps_quarantined": quarantined,
-            "apps": apps,
+            "apps_canary_degraded": canary_degraded,
+            "pending_approvals": len(pending),
+            "rollbacks_24h": rollbacks_24h,
+            "apps": enriched,
             "wasm_backend": backend,
+            "extism_available": bool(backend.get("available")),
             "memory_rss_mb_peak": max(rss_values) if rss_values else 0.0,
+            "memory_rss_mb_total": round(rss_total, 2),
             "recent_events": self.store.recent_events(limit=10),
             "state_dir": str(self.store.state_dir),
         }
+
+    def _count_rollbacks_24h(self) -> int:
+        cutoff = self.clock() - 86400
+        count = 0
+        for event in self.store.recent_events(limit=200):
+            name = str(event.get("event") or "")
+            if name not in {"rollback", "auto_rollback"}:
+                continue
+            raw_ts = str(event.get("timestamp") or "")
+            try:
+                from datetime import datetime
+
+                ts = datetime.fromisoformat(raw_ts.replace("Z", "+00:00")).timestamp()
+            except Exception:  # noqa: BLE001
+                continue
+            if ts >= cutoff:
+                count += 1
+        return count
 
     def history(self, app_id: str) -> dict[str, Any]:
         app_id = validate_app_id(app_id)
@@ -191,6 +273,7 @@ class Supervisor:
         approve_escalation: bool = False,
         backend: str | None = None,
         test_mode: str | None = None,
+        queue_approval_on_escalation: bool = False,
     ) -> dict[str, Any]:
         with self._lock:
             return self._deploy(
@@ -202,6 +285,7 @@ class Supervisor:
                 approve_escalation=approve_escalation,
                 backend=backend,
                 test_mode=test_mode,
+                queue_approval_on_escalation=queue_approval_on_escalation,
             )
 
     def _deploy(
@@ -215,6 +299,7 @@ class Supervisor:
         approve_escalation: bool,
         backend: str | None,
         test_mode: str | None,
+        queue_approval_on_escalation: bool,
     ) -> dict[str, Any]:
         app_id = validate_app_id(app_id)
         self.store.ensure_app(app_id)
@@ -235,11 +320,25 @@ class Supervisor:
             old_snap = self.store.load_snapshot(app_id, previous_active)
             diff = diff_permissions(old_snap["permissions"], new_perms)
             if diff.requires_user_approval and not approve_escalation:
+                extra: dict[str, Any] = {}
+                if queue_approval_on_escalation:
+                    queued = self._queue_deploy_approval(
+                        app_id=app_id,
+                        spec=spec,
+                        new_perms=new_perms,
+                        previous_active=previous_active,
+                        version_id=version_id,
+                        wasm_bytes=wasm_bytes,
+                        sha256=sha256,
+                        diff=diff,
+                    )
+                    extra["approval_id"] = queued["approval_id"]
                 raise SupervisorError(
                     "escalada_permissoes",
                     "escalada de permissões recusada sem approve_escalation=true: "
                     + "; ".join(diff.changes),
                     status_code=409,
+                    extra=extra,
                 )
 
         if new_perms.execution.allow_wasm:
@@ -668,11 +767,370 @@ class Supervisor:
             )
             return {"ok": True, "app_id": app_id, "state": next_state, "active": good}
 
+    def _queue_deploy_approval(
+        self,
+        *,
+        app_id: str,
+        spec: YBYSpec,
+        new_perms: MicroAppPermissions,
+        previous_active: str | None,
+        version_id: str | None,
+        wasm_bytes: bytes | None,
+        sha256: str | None,
+        diff: PermissionDiff,
+    ) -> dict[str, Any]:
+        if new_perms.execution.allow_wasm:
+            if not wasm_bytes:
+                raise SupervisorError("wasm_ausente", "allow_wasm=true exige plugin.wasm no deploy.")
+            digest = hashlib.sha256(wasm_bytes).hexdigest()
+            if sha256 and sha256.casefold() != digest:
+                raise SupervisorError(
+                    "sha256_divergente",
+                    "SHA-256 informado diverge do plugin.wasm enviado.",
+                )
+            package_sha256 = digest
+        else:
+            package_sha256 = hashlib.sha256(spec.model_dump_json().encode("utf-8")).hexdigest()
+            wasm_bytes = None
+        candidate_version = version_id or f"v{int(self.clock())}"
+        return self.queue_approval(
+            app_id=app_id,
+            source="deploy",
+            candidate_version=candidate_version,
+            active_version=previous_active,
+            package_sha256=package_sha256,
+            diff=diff,
+            candidate_spec=spec.model_dump(mode="json"),
+            wasm_bytes=wasm_bytes,
+        )
+
+    def queue_approval(
+        self,
+        *,
+        app_id: str,
+        source: str,
+        candidate_version: str,
+        active_version: str | None,
+        package_sha256: str,
+        diff: PermissionDiff | dict[str, Any],
+        candidate_spec: dict[str, Any],
+        wasm_bytes: bytes | None = None,
+        envelope: str | None = None,
+    ) -> dict[str, Any]:
+        app_id = validate_app_id(app_id)
+        if source not in {"deploy", "share_import"}:
+            raise SupervisorError("fonte_invalida", "origem da aprovação inválida.")
+        diff_payload = diff.model_dump() if isinstance(diff, PermissionDiff) else dict(diff)
+        approvals = self.store.read_approvals()
+        existing = next(
+            (
+                item
+                for item in approvals
+                if item.get("app_id") == app_id
+                and item.get("source") == source
+                and item.get("status") == "pending"
+            ),
+            None,
+        )
+        approval_id = str(existing.get("approval_id")) if existing else uuid.uuid4().hex
+        from src.supervisor.store import utc_now
+
+        staging = self.store.staging_path(approval_id)
+        staging.mkdir(parents=True, exist_ok=True)
+        from src.supervisor.store import atomic_write_bytes, atomic_write_json
+
+        atomic_write_json(staging / "spec.json", candidate_spec)
+        wasm_rel = None
+        if wasm_bytes is not None:
+            atomic_write_bytes(staging / "plugin.wasm", wasm_bytes)
+            wasm_rel = str(staging / "plugin.wasm")
+        if envelope:
+            atomic_write_bytes(staging / "envelope.txt", envelope.encode("utf-8"))
+        record = {
+            "approval_id": approval_id,
+            "app_id": app_id,
+            "source": source,
+            "status": "pending",
+            "created_at": existing.get("created_at") if existing else utc_now(),
+            "decided_at": None,
+            "candidate_version": candidate_version,
+            "active_version": active_version,
+            "package_sha256": package_sha256,
+            "diff_permissions": {
+                "level": diff_payload.get("level"),
+                "changes": list(diff_payload.get("changes") or []),
+                "requires_user_approval": bool(diff_payload.get("requires_user_approval")),
+            },
+            "candidate_spec": candidate_spec,
+            "wasm_staging_path": wasm_rel,
+            "decision_note": None,
+        }
+        replaced = False
+        updated: list[dict[str, Any]] = []
+        for item in approvals:
+            if item.get("approval_id") == approval_id:
+                updated.append(record)
+                replaced = True
+            else:
+                updated.append(item)
+        if not replaced:
+            updated.append(record)
+        self.store.write_approvals(updated)
+        self._publish(
+            {
+                "app_id": app_id,
+                "from_version": active_version,
+                "to_version": candidate_version,
+                "event": "approval_queued",
+                "reason_pt_br": "Escalada de permissões enfileirada; versão ativa preservada.",
+                "duration_ms": 0,
+                "peak_rss_mb": 0,
+                "sha256": package_sha256,
+                "approval_id": approval_id,
+                "source": source,
+            }
+        )
+        return record
+
+    def list_approvals(self, *, status: str | None = None) -> dict[str, Any]:
+        items = self.store.read_approvals()
+        if status:
+            items = [item for item in items if item.get("status") == status]
+        items = sorted(items, key=lambda item: str(item.get("created_at") or ""), reverse=True)
+        return {"ok": True, "approvals": items, "count": len(items)}
+
+    def _find_approval(self, approval_id: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        cleaned = (approval_id or "").strip()
+        approvals = self.store.read_approvals()
+        found = next((item for item in approvals if item.get("approval_id") == cleaned), None)
+        if found is None:
+            raise SupervisorError("aprovacao_ausente", "aprovação não encontrada.", status_code=404)
+        return approvals, found
+
+    def approve_escalation(
+        self,
+        approval_id: str,
+        *,
+        confirmed: bool,
+        expected_sha256: str,
+        test_mode: str | None = None,
+    ) -> dict[str, Any]:
+        with self._lock:
+            if not confirmed:
+                raise SupervisorError(
+                    "confirmacao_obrigatoria",
+                    "aprovação exige confirmed=true após revisão humana.",
+                    status_code=400,
+                )
+            expected = (expected_sha256 or "").strip().casefold()
+            if len(expected) != 64:
+                raise SupervisorError(
+                    "sha256_invalido",
+                    "expected_sha256 deve ter 64 caracteres hexadecimais.",
+                    status_code=400,
+                )
+            approvals, item = self._find_approval(approval_id)
+            if item.get("status") != "pending":
+                raise SupervisorError(
+                    "aprovacao_decidida",
+                    "esta solicitação já foi decidida.",
+                    status_code=409,
+                )
+            app_id = str(item["app_id"])
+            stored_sha = str(item.get("package_sha256") or "").casefold()
+            if stored_sha != expected:
+                raise SupervisorError(
+                    "sha256_divergente",
+                    "SHA-256 informado diverge do pacote pendente.",
+                    status_code=409,
+                )
+            current_active = self.store.read_pointer(app_id, "active.json")
+            if current_active != item.get("active_version"):
+                raise SupervisorError(
+                    "estado_alterado",
+                    "a versão ativa mudou desde o pedido; revise a escalada novamente.",
+                    status_code=409,
+                )
+            spec_payload = item.get("candidate_spec")
+            if not isinstance(spec_payload, dict):
+                raise SupervisorError("spec_invalida", "spec candidata ausente na fila.")
+            spec = YBYSpec.model_validate(spec_payload)
+            new_perms = resolve_permissions(spec)
+            if current_active:
+                old_snap = self.store.load_snapshot(app_id, current_active)
+                diff = diff_permissions(old_snap["permissions"], new_perms)
+                stored_diff = item.get("diff_permissions") or {}
+                if list(diff.changes) != list(stored_diff.get("changes") or []):
+                    raise SupervisorError(
+                        "diff_alterado",
+                        "o diff de permissões mudou em relação à versão ativa atual.",
+                        status_code=409,
+                    )
+            staging = self.store.staging_path(str(item["approval_id"]))
+            wasm_bytes = None
+            wasm_path = staging / "plugin.wasm"
+            source = str(item.get("source") or "deploy")
+            envelope_path = staging / "envelope.txt"
+            deploy_sha = stored_sha
+            if source == "share_import":
+                if not envelope_path.is_file():
+                    raise SupervisorError(
+                        "envelope_ausente",
+                        "envelope de share em staging não encontrado.",
+                        status_code=409,
+                    )
+                from src.yby_machine.share import inspect_share, install_share
+
+                inspected = inspect_share(envelope_path.read_text(encoding="utf-8"))
+                if not inspected.ok or (inspected.sha256 or "").casefold() != stored_sha:
+                    raise SupervisorError(
+                        "sha256_divergente",
+                        "SHA-256 do envelope em staging diverge do pedido.",
+                        status_code=409,
+                    )
+                installed = install_share(
+                    envelope_path.read_text(encoding="utf-8"),
+                    approve_escalation=True,
+                )
+                if not installed.ok:
+                    raise SupervisorError(
+                        "share_install_falhou",
+                        installed.message,
+                        status_code=409,
+                    )
+                if wasm_path.is_file():
+                    wasm_bytes = wasm_path.read_bytes()
+                    deploy_sha = hashlib.sha256(wasm_bytes).hexdigest()
+                else:
+                    deploy_sha = hashlib.sha256(spec.model_dump_json().encode("utf-8")).hexdigest()
+            elif wasm_path.is_file():
+                wasm_bytes = wasm_path.read_bytes()
+                actual = hashlib.sha256(wasm_bytes).hexdigest()
+                if actual != stored_sha:
+                    raise SupervisorError(
+                        "sha256_divergente",
+                        "SHA-256 do artefato em staging diverge do pedido.",
+                        status_code=409,
+                    )
+            elif new_perms.execution.allow_wasm:
+                raise SupervisorError(
+                    "wasm_ausente",
+                    "plugin.wasm em staging não encontrado.",
+                    status_code=409,
+                )
+            else:
+                actual = hashlib.sha256(spec.model_dump_json().encode("utf-8")).hexdigest()
+                if actual != stored_sha:
+                    raise SupervisorError(
+                        "sha256_divergente",
+                        "SHA-256 da spec candidata diverge do pedido.",
+                        status_code=409,
+                    )
+
+            result = self._deploy(
+                app_id,
+                spec,
+                version_id=str(item.get("candidate_version") or "") or None,
+                wasm_bytes=wasm_bytes,
+                sha256=deploy_sha,
+                approve_escalation=True,
+                backend=None,
+                test_mode=test_mode,
+                queue_approval_on_escalation=False,
+            )
+            from src.supervisor.store import utc_now
+
+            item["status"] = "approved"
+            item["decided_at"] = utc_now()
+            item["decision_note"] = "aprovado pelo operador"
+            self.store.write_approvals(approvals)
+            self.store.clear_staging(str(item["approval_id"]))
+            self._publish(
+                {
+                    "app_id": app_id,
+                    "from_version": current_active,
+                    "to_version": result.get("active"),
+                    "event": "approval_approved",
+                    "reason_pt_br": "Escalada aprovada; deploy passou pelo canary.",
+                    "duration_ms": 0,
+                    "peak_rss_mb": 0,
+                    "sha256": stored_sha,
+                    "approval_id": item["approval_id"],
+                }
+            )
+            return {"ok": True, "approval": item, "deploy": result}
+
+    def reject_approval(self, approval_id: str, *, reason: str | None = None) -> dict[str, Any]:
+        with self._lock:
+            approvals, item = self._find_approval(approval_id)
+            if item.get("status") != "pending":
+                raise SupervisorError(
+                    "aprovacao_decidida",
+                    "esta solicitação já foi decidida.",
+                    status_code=409,
+                )
+            from src.supervisor.store import utc_now
+
+            note = (reason or "").strip() or "rejeitado pelo operador"
+            item["status"] = "rejected"
+            item["decided_at"] = utc_now()
+            item["decision_note"] = note
+            self.store.write_approvals(approvals)
+            self.store.clear_staging(str(item["approval_id"]))
+            self._publish(
+                {
+                    "app_id": item.get("app_id"),
+                    "from_version": item.get("active_version"),
+                    "to_version": item.get("candidate_version"),
+                    "event": "approval_rejected",
+                    "reason_pt_br": f"Escalada rejeitada. {note}",
+                    "duration_ms": 0,
+                    "peak_rss_mb": 0,
+                    "sha256": item.get("package_sha256") or "",
+                    "approval_id": item["approval_id"],
+                }
+            )
+            return {"ok": True, "approval": item}
+
+    def list_events(
+        self,
+        *,
+        limit: int = 100,
+        event_type: str | None = None,
+        app_id: str | None = None,
+    ) -> dict[str, Any]:
+        cap = max(1, min(int(limit), 200))
+        wanted = _event_filter_names(event_type)
+        events = self.store.recent_events(app_id=app_id, limit=400)
+        if wanted is not None:
+            events = [item for item in events if str(item.get("event") or "") in wanted]
+        return {"ok": True, "events": events[:cap], "limit": cap}
+
     def _skill(self, skill_id: str, *, success: bool) -> None:
         try:
             record_skill_outcome(skill_id, success=success)
         except Exception:
             return
+
+
+_EVENT_FILTERS = {
+    "rollback": {"rollback", "auto_rollback"},
+    "quarantine": {"quarantine", "unquarantine"},
+    "deploy": {"staging", "promote", "canary"},
+    "canary": {"staging", "promote", "canary"},
+    "approval": {"approval_queued", "approval_approved", "approval_rejected"},
+    "rejection": {"approval_rejected"},
+    "security_violation": {"falha_execucao", "quarantine"},
+}
+
+
+def _event_filter_names(event_type: str | None) -> set[str] | None:
+    raw = (event_type or "").strip()
+    if not raw:
+        return None
+    if raw in _EVENT_FILTERS:
+        return set(_EVENT_FILTERS[raw])
+    return {raw}
 
 
 def decode_wasm_b64(raw: str | None) -> bytes | None:

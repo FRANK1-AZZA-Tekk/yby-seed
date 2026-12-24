@@ -77,6 +77,8 @@ async def test_cockpit_status_compact_counts_and_degraded_state(tmp_path: Path) 
     assert body["yby_machine_specs_count"] == 2
     assert body["active_tasks"] == 0
     assert body["pending_edge_events"] == 0
+    assert body["supervisor_quarantined_count"] == 0
+    assert body["supervisor_pending_approvals_count"] == 0
 
     # Quando um serviço configurado cai, status global sinaliza "degraded".
     async def _down() -> ServiceHealth:

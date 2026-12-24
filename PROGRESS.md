@@ -4,16 +4,16 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-24 (executor Extism + supervisor com auto-rollback). **Branch:** `cursor/yby-extism-supervisor`.
+**Atualizado:** 2026-12-24 (aba visual Supervisor & Extism no cockpit). **Branch:** `cursor/yby-cockpit-supervisor-ui`.
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | Runtime Wasm sandboxed (Extism, worker isolado) e supervisor local com canary, circuit breaker e auto-rollback. |
-| **Branch** | `cursor/yby-extism-supervisor` |
+| **Tarefa desta linha** | Aba visual Supervisor & Extism no cockpit local, com fila persistente de escaladas, eventos e ações HITL. |
+| **Branch** | `cursor/yby-cockpit-supervisor-ui` (parte de `cursor/yby-extism-supervisor` @ `55c81d7`). |
 | **Validação local** | `make doctor` / `make lint` / `make test` (suíte completa). |
-| **Entrega** | `src/yby_machine/wasm_*.py`, `src/supervisor/*`, rotas `/api/v1/supervisor/*`, CLI `yby supervisor` e `python -m src.supervisor`; extra opcional `requirements-wasm.txt`. |
+| **Entrega** | UI FastAPI em `/cockpit`, fila `pending_approvals.json`, rotas de aprovação/eventos, contadores no status do cockpit. |
 | **Pendência real** | Push/PR só com confirmação explícita (pedido da tarefa). |
-| **Próxima sugerida** | Revisar a branch local; instalar Extism só se for exercitar o backend real. |
+| **Próxima sugerida** | Revisar a branch local; exercitar a aba em `http://127.0.0.1:8000/cockpit`. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
 ## Checklist de aceite do núcleo (consolidado)

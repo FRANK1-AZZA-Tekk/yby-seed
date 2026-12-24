@@ -14,6 +14,9 @@ from src.yby.cockpit.schemas import (
     CockpitWebhookResponse,
 )
 from src.yby.cockpit.service import CockpitActionError, CockpitService
+from src.yby.cockpit.ui import include_cockpit_ui
+from src.supervisor.api import include_supervisor
+from src.supervisor.engine import Supervisor, supervisor_from_env
 
 
 def _resolve_cockpit_token(
@@ -68,6 +71,7 @@ def create_cockpit_app(
     *,
     service: CockpitService | None = None,
     expected_token: str | None = None,
+    supervisor: Supervisor | None = None,
 ) -> FastAPI:
     """Fábrica FastAPI standalone pronta para `uvicorn --factory` do PhoneBox."""
 
@@ -76,7 +80,13 @@ def create_cockpit_app(
 
         service = CockpitService(spec_store=create_spec_store_from_env())
 
+    active_supervisor = supervisor if supervisor is not None else supervisor_from_env()
     app = FastAPI(title="YBY Cockpit PhoneBox Bridge", version="0.2.0")
     app.include_router(create_cockpit_router(service, expected_token=expected_token))
+    include_supervisor(app, active_supervisor)
+    from src.yby_machine.http import include_share_routes
+
+    include_share_routes(app, active_supervisor)
+    include_cockpit_ui(app)
     return app
 

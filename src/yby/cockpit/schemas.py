@@ -47,6 +47,8 @@ class CockpitStatusResponse(BaseModel):
     active_tasks: int = Field(ge=0)
     pending_edge_events: int = Field(default=0, ge=0)
     indexed_chunks: int = Field(default=0, ge=0)
+    supervisor_quarantined_count: int = Field(default=0, ge=0)
+    supervisor_pending_approvals_count: int = Field(default=0, ge=0)
 
 
 class CockpitWebhookRequest(BaseModel):

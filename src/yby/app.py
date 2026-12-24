@@ -27,6 +27,8 @@ from src.yby.routing.router import CognitiveRouter, RoutingExhaustedError
 from src.yby.routing.schemas import RouteRequest, RouteResponse
 from src.supervisor.api import include_supervisor
 from src.supervisor.engine import Supervisor, supervisor_from_env
+from src.yby.cockpit.ui import include_cockpit_ui
+from src.yby_machine.http import include_share_routes
 
 
 def _resolve_gateway_token(
@@ -85,6 +87,8 @@ def create_mesh_app(
         lifespan=lifespan,
     )
     include_supervisor(app, active_supervisor)
+    include_share_routes(app, active_supervisor)
+    include_cockpit_ui(app)
 
     def _guard(request: Request) -> None:
         ok, code, detail = check_token(

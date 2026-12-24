@@ -38,4 +38,4 @@ npx --yes lighthouse http://127.0.0.1:4173 --only-categories=performance,accessi
 
 ## Runtime
 
-Não altera FastAPI (`src/yby/cockpit/`) nem o watch LVGL. A API permanece a fonte de verdade.
+A SPA U2 continua em Vite. A aba **Supervisor & Extism** é HTML/CSS/JS estático servido pelo FastAPI em `http://127.0.0.1:8000/cockpit` (também `/`), com CSP `script-src 'self'` e sem CDN. A API permanece a fonte de verdade.

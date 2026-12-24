@@ -487,11 +487,23 @@ def test_fastapi_supervisor_routes(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         history = client.get("/api/v1/supervisor/apps/loja/history")
         assert history.status_code == 200
         assert history.json()["active"] == "v1"
-        rolled = client.post("/api/v1/supervisor/apps/loja/rollback", json={"reason": "teste"})
+        csrf = {
+            "Content-Type": "application/json",
+            "X-YBY-Cockpit-Action": "1",
+        }
+        rolled = client.post(
+            "/api/v1/supervisor/apps/loja/rollback",
+            json={"reason": "teste"},
+            headers=csrf,
+        )
         assert rolled.status_code == 200
         # força quarentena e reabilita
         supervisor.store.write_state("loja", {"state": "QUARANTINED", "failure_timestamps": [], "restart_attempts": 0})
-        uq = client.post("/api/v1/supervisor/apps/loja/unquarantine")
+        uq = client.post(
+            "/api/v1/supervisor/apps/loja/unquarantine",
+            json={"confirmed": True},
+            headers=csrf,
+        )
         assert uq.status_code == 200
         assert uq.json()["ok"] is True
 
