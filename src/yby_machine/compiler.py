@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import Mapping
 
+from src.yby_machine.permissions import build_csp_from_permissions, resolve_permissions
 from src.yby_machine.spec import YBYSpec
 
 # Tema YBY (offline-first)
@@ -41,25 +42,15 @@ def write_pwa(spec: YBYSpec, out_dir: str | Mapping[str, str] | None = None) -> 
     return bundle
 
 
-# CSP offline: só mesmos assets; wa.me é navegação (a href), não fetch.
-_CSP = (
-    "default-src 'self'; "
-    "script-src 'self'; "
-    "style-src 'self'; "
-    "img-src 'self' data:; "
-    "font-src 'self'; "
-    "connect-src 'self'; "
-    "manifest-src 'self'; "
-    "worker-src 'self'; "
-    "base-uri 'self'; "
-    "form-action 'self'; "
-    "object-src 'none'; "
-    "frame-ancestors 'none'"
-)
+def _csp_for(spec: YBYSpec) -> str:
+    """CSP derivada do manifesto; spec antiga sem permissions = deny-all de rede."""
+
+    return build_csp_from_permissions(resolve_permissions(spec))
 
 
 def _html(spec: YBYSpec) -> str:
     title = _esc(spec.title)
+    csp = _csp_for(spec)
     return f"""<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -67,7 +58,7 @@ def _html(spec: YBYSpec) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="{_BG}" />
   <meta name="color-scheme" content="dark" />
-  <meta http-equiv="Content-Security-Policy" content="{_CSP}" />
+  <meta http-equiv="Content-Security-Policy" content="{csp}" />
   <title>{title}</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="styles.css" />

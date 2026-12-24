@@ -1,4 +1,4 @@
-"""HTTP fino: FastAPI /api/machine/{generate,apps,apps/{app_id},schema}."""
+"""HTTP fino: FastAPI /api/machine/* e /api/v1/share/{export,inspect,install}."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from src.yby_machine.cache import create_translate_cache_from_env
 from src.yby_machine.embedder import create_embedder_from_env
 from src.yby_machine.pipeline import MachinePipeline
 from src.yby_machine.ports import AppSummary
+from src.yby_machine.share import export_share, inspect_share, install_share
 from src.yby_machine.spec import YBYSpec, yby_spec_json_schema
 from src.yby_machine.store_pgvector import create_spec_store_from_env
 from src.yby_machine.translator import TranslateResult, prompt_to_spec_result
@@ -37,6 +38,24 @@ class AppDetailResponse(BaseModel):
     files: dict[str, str]
     source: str
     created_at: str
+
+
+class ShareExportRequest(BaseModel):
+    spec: YBYSpec
+    app_id: str = Field(min_length=1, max_length=80)
+    app_version: str = Field(default="1.0.0", max_length=40)
+    author_handle: str = Field(default="local", max_length=80)
+    include_svg: bool = True
+    localhost_link: bool = False
+
+
+class ShareInspectRequest(BaseModel):
+    envelope: str = Field(min_length=1)
+
+
+class ShareInstallRequest(BaseModel):
+    envelope: str = Field(min_length=1)
+    approve_escalation: bool = False
 
 
 async def _translate_via_module_hook(prompt: str) -> TranslateResult:
@@ -108,6 +127,32 @@ def create_app(*, pipeline: MachinePipeline | None = None) -> FastAPI:
             source=record.source,
             created_at=record.created_at,
         )
+
+    @app.post("/api/v1/share/export")
+    async def share_export(body: ShareExportRequest) -> dict[str, Any]:
+        result = export_share(
+            spec=body.spec,
+            app_id=body.app_id,
+            app_version=body.app_version,
+            author_handle=body.author_handle,
+            include_svg=body.include_svg,
+            localhost_link=body.localhost_link,
+        )
+        return result.model_dump(mode="json")
+
+    @app.post("/api/v1/share/inspect")
+    async def share_inspect(body: ShareInspectRequest) -> dict[str, Any]:
+        return inspect_share(body.envelope).model_dump(mode="json")
+
+    @app.post("/api/v1/share/install")
+    async def share_install(body: ShareInstallRequest) -> dict[str, Any]:
+        result = install_share(
+            body.envelope,
+            approve_escalation=body.approve_escalation,
+        )
+        if not result.ok:
+            raise HTTPException(status_code=400, detail=result.model_dump(mode="json"))
+        return result.model_dump(mode="json")
 
     return app
 

@@ -13,6 +13,8 @@ Não renomear/mover `skills/` sem atualizar defaults em `src/skills/` e `scripts
 
 Skills atuais: `api-integration`, `backup-automation`, `cli-import`, `data-processing`, `file-operations`, `notification-system`, `system-intent-control`.
 
+Skills cristalizadas automaticamente ficam em `skills/auto/<slug>/SKILL.md` (ou `YBY_AUTO_SKILLS_DIR`). Nascem como `draft`; o loader só devolve passos estruturados e **não** executa shell lido do Markdown. CLI: `yby crystallize --run registro.json`.
+
 Contrato tipado (Pydantic) e política `offline_safe`: `src/yby/extensions/`. Catálogos irmãos: `plugins/`, `models/`, `harnesses/`. Ver [docs/architecture/yby-agent-feed-and-plugins.md](../docs/architecture/yby-agent-feed-and-plugins.md).
 
 ---

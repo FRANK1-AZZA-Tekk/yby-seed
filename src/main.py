@@ -20,6 +20,7 @@ Comandos:
     recall  - Busca no vault
     agent   - Loop de agente P0 (opt-in; não altera o ask)
     machine - Spec-First: prompt → YBYSpec → PWA offline (HTML/CSS/JS)
+    share   - Exportar/inspecionar/instalar micro-app via envelope # + SHA-256
     evo     - Observabilidade local v0.1 (relatórios; sem aplicar código)
     cloud   - FinOps local (report / prune; S5 / #42)
     assist  - Sessão PT-BR para tools cadastradas do PC (sem nuvem)
@@ -566,6 +567,86 @@ def machine_cmd(prompt: tuple[str, ...], out_dir: str, fallback_only: bool) -> N
         f"abra: cd {out_dir} && python3 -m http.server 8765 --bind 127.0.0.1",
         err=True,
     )
+
+
+@cli.group("share")
+def share_cli() -> None:
+    """Compartilha micro-apps locais via envelope #v1 (SHA-256, zero servidor)."""
+
+
+@share_cli.command("export")
+@click.option("--spec", "spec_path", required=True, type=click.Path(exists=True, dir_okay=False))
+@click.option("--app-id", required=True)
+@click.option("--app-version", default="1.0.0", show_default=True)
+@click.option("--author", "author_handle", default="local", show_default=True)
+@click.option("--svg/--no-svg", default=True, show_default=True)
+@click.option("--out", "out_dir", default="", help="Se informado, grava o bundle de PR nesta pasta.")
+def share_export_cmd(
+    spec_path: str,
+    app_id: str,
+    app_version: str,
+    author_handle: str,
+    svg: bool,
+    out_dir: str,
+) -> None:
+    """Gera envelope, SHA-256 e, se couber, SVG do QR Code."""
+
+    from src.yby_machine.share import export_share, write_pr_bundle
+    from src.yby_machine.spec import YBYSpec
+
+    spec = YBYSpec.model_validate(json.loads(Path(spec_path).read_text(encoding="utf-8")))
+    result = export_share(
+        spec=spec,
+        app_id=app_id,
+        app_version=app_version,
+        author_handle=author_handle,
+        include_svg=svg,
+    )
+    click.echo(json.dumps(result.model_dump(mode="json"), ensure_ascii=False, indent=2))
+    if out_dir:
+        written = write_pr_bundle(result, Path(out_dir))
+        click.echo("bundle: " + ", ".join(written), err=True)
+
+
+@share_cli.command("inspect")
+@click.argument("envelope")
+def share_inspect_cmd(envelope: str) -> None:
+    """Dry-run: valida integridade, schema e diff de permissões sem instalar."""
+
+    from src.yby_machine.share import inspect_share
+
+    result = inspect_share(envelope)
+    click.echo(json.dumps(result.model_dump(mode="json"), ensure_ascii=False, indent=2))
+    if not result.ok:
+        raise SystemExit(1)
+
+
+@share_cli.command("install")
+@click.argument("envelope")
+@click.option("--approve-escalation", is_flag=True, help="Confirma upgrade com escalada de permissões.")
+def share_install_cmd(envelope: str, approve_escalation: bool) -> None:
+    """Instala só se o envelope for válido e a escalada estiver aprovada."""
+
+    from src.yby_machine.share import install_share
+
+    result = install_share(envelope, approve_escalation=approve_escalation)
+    click.echo(json.dumps(result.model_dump(mode="json"), ensure_ascii=False, indent=2))
+    if not result.ok:
+        raise SystemExit(1)
+
+
+@cli.command("crystallize")
+@click.option("--run", "run_path", required=True, type=click.Path(exists=True, dir_okay=False))
+def crystallize_cmd(run_path: str) -> None:
+    """Cristaliza um registro de execução bem-sucedida em SKILL.md (draft)."""
+
+    from src.skills.crystallize import crystallize_run
+
+    payload = json.loads(Path(run_path).read_text(encoding="utf-8"))
+    result = crystallize_run(payload)
+    click.echo(json.dumps(result.model_dump(mode="json"), ensure_ascii=False, indent=2))
+    if not result.crystallized:
+        raise SystemExit(1)
 
 
 def _confirm_cloud(message: str) -> bool:
