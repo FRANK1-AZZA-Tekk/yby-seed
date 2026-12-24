@@ -2,7 +2,10 @@
 """
 Sandbox Executor - Execução segura de código Python gerado por IA
 
-Baseado em: SafeRun (PyPI, 2025) e sandbox-executor (PyPI, 2025)
+O sandbox CPython é defesa em profundidade (AST + rlimits + isolamento de
+rede quando o kernel permite). Código gerado pelo usuário/IA deve ir para o
+executor Extism/Wasm em ``src/yby_machine/wasm_runtime.py``, não para este
+processo CPython.
 
 Uso:
     sandbox = SandboxExecutor()
@@ -12,6 +15,7 @@ Uso:
 import base64
 import os
 import resource
+import shutil
 import signal
 import subprocess
 import sys
@@ -23,6 +27,34 @@ from typing import Any, Dict, Optional, Tuple
 from loguru import logger
 
 from src.security.ast_guard import SAFE_IMPORTS
+
+
+def _probe_isolation(argv: list[str]) -> bool:
+    try:
+        completed = subprocess.run(
+            argv,
+            check=False,
+            capture_output=True,
+            timeout=2,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return completed.returncode == 0
+
+
+def _network_isolation_prefix() -> list[str] | None:
+    """Retorna o prefixo de isolamento de rede, ou None se o kernel recusar."""
+
+    if shutil.which("bwrap") and _probe_isolation(
+        ["bwrap", "--unshare-net", "--ro-bind", "/", "/", "--", "true"]
+    ):
+        return ["bwrap", "--unshare-net", "--die-with-parent", "--ro-bind", "/", "/", "--"]
+    unshare = shutil.which("unshare")
+    if unshare and _probe_isolation([unshare, "-n", "true"]):
+        return [unshare, "-n", "--"]
+    if unshare and _probe_isolation([unshare, "--user", "--map-root-user", "-n", "true"]):
+        return [unshare, "--user", "--map-root-user", "-n", "--"]
+    return None
 
 
 class SandboxExecutor:
@@ -87,11 +119,26 @@ class SandboxExecutor:
                 "RLIMIT_CPU": self.cpu_limit,
                 "RLIMIT_AS": self.memory_limit_mb * 1024 * 1024,  # Memória virtual
                 "RLIMIT_FSIZE": 10 * 1024 * 1024,  # Arquivos máx 10MB
-                "RLIMIT_NOFILE": 64  # Máx 64 arquivos abertos
+                "RLIMIT_NOFILE": 64,  # Máx 64 arquivos abertos
+                "RLIMIT_NPROC": 0,
             }
-            
+
+            if not self.network_enabled and _network_isolation_prefix() is None:
+                logger.error(
+                    "Isolamento de rede indisponível (unshare/bwrap); "
+                    "recusando execução com network_enabled=False"
+                )
+                return {
+                    "success": False,
+                    "error": "Isolamento de rede indisponível",
+                    "details": "network_enabled=False exige unshare -n ou bwrap",
+                    "stdout": "",
+                    "stderr": "",
+                    "exit_code": -4,
+                }
+
             # 4. Prepara comando e ambiente mínimo (sem segredos do host)
-            cmd = [sys.executable, str(script_path)]
+            cmd = self._command_for(script_path)
 
             env = {
                 "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
@@ -171,10 +218,23 @@ class SandboxExecutor:
         # Limita arquivos abertos
         if "RLIMIT_NOFILE" in limits:
             resource.setrlimit(resource.RLIMIT_NOFILE, (limits["RLIMIT_NOFILE"], limits["RLIMIT_NOFILE"]))
-        
+
+        if "RLIMIT_NPROC" in limits and hasattr(resource, "RLIMIT_NPROC"):
+            nproc = limits["RLIMIT_NPROC"]
+            resource.setrlimit(resource.RLIMIT_NPROC, (nproc, nproc))
+
         # Bloqueia sinais perigosos
         signal.signal(signal.SIGPIPE, signal.SIG_IGN)
-    
+
+    def _command_for(self, script_path: Path) -> list[str]:
+        cmd = [sys.executable, str(script_path)]
+        if self.network_enabled:
+            return cmd
+        prefix = _network_isolation_prefix()
+        if not prefix:
+            return cmd
+        return [*prefix, *cmd]
+
     def _validate_ast(self, code: str) -> Tuple[bool, list]:
         """Usa a mesma guarda AST do GovernanceAgent."""
 
@@ -240,14 +300,11 @@ class SandboxExecutor:
                 return __import__(name, globals, locals, fromlist, level)
 
             def _audit_hook(event, args):
-                if event in ("input", "ctypes"):
+                # Eventos reais emitidos pelo CPython (sys.addaudithook).
+                if event in ("subprocess.Popen", "os.system"):
                     raise RuntimeError(f"audit bloqueado: {{event}}")
-                if event == "object.__getattribute__":
-                    attr = args[1]
-                    if attr in _BLOCKED_DUNDERS or (
-                        isinstance(attr, str) and attr.startswith("__") and attr.endswith("__")
-                    ):
-                        raise RuntimeError(f"atributo bloqueado: {{attr}}")
+                if event.startswith("socket.") or event.startswith("ctypes."):
+                    raise RuntimeError(f"audit bloqueado: {{event}}")
 
             sys.addaudithook(_audit_hook)
 
