@@ -32,9 +32,12 @@ async def test_process_batch_awaits_insert_before_success(
     insert_done = {"ok": False}
 
     class FakeDB:
-        async def insert(self, data: dict) -> None:
+        async def insert_metrics(self, data: dict) -> None:
             await insert(data)
             insert_done["ok"] = True
+
+        async def insert(self, data: dict) -> None:
+            await self.insert_metrics(data)
 
     monkeypatch.setattr(bridge, "db_client", FakeDB())
     await bridge.process_batch([sample_telemetry])
@@ -47,8 +50,11 @@ async def test_process_batch_raises_when_insert_fails(
     monkeypatch: pytest.MonkeyPatch, sample_telemetry: dict
 ) -> None:
     class FailDB:
-        async def insert(self, _data: dict) -> None:
+        async def insert_metrics(self, _data: dict) -> None:
             raise RuntimeError("persistência indisponível")
+
+        async def insert(self, data: dict) -> None:
+            await self.insert_metrics(data)
 
     monkeypatch.setattr(bridge, "db_client", FailDB())
     with pytest.raises(RuntimeError, match="persistência"):

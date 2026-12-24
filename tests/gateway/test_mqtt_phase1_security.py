@@ -73,8 +73,11 @@ async def test_lote_misto_insere_mensagem_valida(monkeypatch: pytest.MonkeyPatch
     inserted: list[dict] = []
 
     class FakeDB:
-        async def insert(self, data: dict) -> None:
+        async def insert_metrics(self, data: dict) -> None:
             inserted.append(data)
+
+        async def insert(self, data: dict) -> None:
+            await self.insert_metrics(data)
 
     monkeypatch.setattr(bridge, "db_client", FakeDB())
     monkeypatch.setattr(bridge, "generate_embedding", lambda _features: [0.1] * 384)

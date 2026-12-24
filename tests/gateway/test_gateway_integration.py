@@ -34,11 +34,17 @@ async def test_paho_thread_to_worker_to_db_and_ws_pipeline(monkeypatch: pytest.M
     inserted: list[dict] = []
 
     class FakeDB:
-        async def insert(self, data: dict) -> None:
+        async def insert_metrics(self, data: dict) -> None:
             inserted.append(data)
 
+        async def insert_vector(self, data: dict) -> None:
+            inserted.append(data)
+
+        async def insert(self, data: dict) -> None:
+            await self.insert_metrics(data)
+
     monkeypatch.setattr(bridge, "db_client", FakeDB())
-    monkeypatch.setattr(bridge, "generate_embedding", lambda _features: [0.25] * 384)
+    monkeypatch.setattr(bridge, "generate_embedding", lambda _features, **_k: [0.25] * 384)
 
     loop = asyncio.get_running_loop()
     userdata = {"queue": test_queue, "loop": loop}
@@ -65,7 +71,7 @@ async def test_paho_thread_to_worker_to_db_and_ws_pipeline(monkeypatch: pytest.M
         await asyncio.wait_for(test_queue.join(), timeout=3.0)
         assert len(inserted) == 1
         assert inserted[0]["device_id"] == "watch-combo-1"
-        assert len(inserted[0]["vector"]) == 384
+        assert "vector" not in inserted[0]
     finally:
         worker_task.cancel()
         await asyncio.gather(worker_task, return_exceptions=True)

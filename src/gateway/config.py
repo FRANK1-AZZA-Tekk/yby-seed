@@ -52,6 +52,7 @@ class Settings:
     LANCEDB_INDEX_CACHE_SIZE: int = 128
     OLLAMA_HOST: str = "http://127.0.0.1:11434"
     OLLAMA_MODEL_EMBEDDING: str = "all-minilm:22m"
+    EMBEDDING_DIM: int = 384
     OLLAMA_MODEL_LLM: str = "qwen2.5-coder:3b"
     FASTAPI_HOST: str = "127.0.0.1"
     FASTAPI_PORT: int = 8000
@@ -96,6 +97,7 @@ def load_settings(source: Mapping[str, str] | None = None) -> Settings:
         LANCEDB_INDEX_CACHE_SIZE=_number(source, "LANCEDB_INDEX_CACHE_SIZE", 128),
         OLLAMA_HOST=_text(source, "OLLAMA_HOST", "http://127.0.0.1:11434"),
         OLLAMA_MODEL_EMBEDDING=_text(source, "OLLAMA_MODEL_EMBEDDING", "all-minilm:22m"),
+        EMBEDDING_DIM=_number(source, "GATEWAY_EMBEDDING_DIM", 384),
         OLLAMA_MODEL_LLM=_text(source, "OLLAMA_MODEL_LLM", "qwen2.5-coder:3b"),
         FASTAPI_HOST=_text(source, "FASTAPI_HOST", "127.0.0.1"),
         FASTAPI_PORT=_number(source, "FASTAPI_PORT", 8000),

@@ -48,6 +48,7 @@ class TelemetryPayload(BaseModel):
     timestamp: str = Field(min_length=1, max_length=64)
     metrics: dict[str, Any]
     context: dict[str, Any] = Field(default_factory=dict)
+    text: str | None = Field(default=None, max_length=4000)
 
     @field_validator("device_id", "timestamp")
     @classmethod
