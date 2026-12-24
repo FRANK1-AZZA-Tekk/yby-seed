@@ -106,7 +106,7 @@ O resto de `src/` existe e ainda não entra no `ask`. Mobile e firmware saíram 
 
 ## Forks
 
-`langgraph`, `litellm`, `llama.cpp`, `whisper.cpp`, `omi` e os demais forks sob a org são **upstream de terceiros**. Dependência, quando existir, fica no `requirements`. **Não programe features do YBY nesses forks** e não copie o código deles para cá.
+`langgraph`, `litellm`, `llama.cpp`, `whisper.cpp` e os demais forks sob a org são **upstream de terceiros**. Dependência, quando existir, fica no `requirements`. **Não programe features do YBY nesses forks** e não copie o código deles para cá.
 
 ## Branches remotas candidatas a limpeza
 
