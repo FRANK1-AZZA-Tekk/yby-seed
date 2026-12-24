@@ -19,6 +19,11 @@ def check_token(headers: Mapping[str, str], expected: str) -> tuple[bool, int, s
     else:
         token = lowered.get("x-api-token", "").strip()
 
-    if not hmac.compare_digest(token, expected):
+    try:
+        token_bytes = token.encode("utf-8")
+        expected_bytes = expected.encode("utf-8")
+    except UnicodeEncodeError:
+        return False, 401, "token inválido"
+    if not hmac.compare_digest(token_bytes, expected_bytes):
         return False, 401, "token inválido"
     return True, 200, "ok"
