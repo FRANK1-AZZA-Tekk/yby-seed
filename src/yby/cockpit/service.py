@@ -196,6 +196,13 @@ class CockpitService:
             self._count_pending_edge_events(),
             self._count_indexed_chunks(),
         )
+        # Sonda opcional e não bloqueante: o schema do cockpit permanece extra=forbid.
+        try:
+            from src.supervisor.engine import peek_status
+
+            peek_status()
+        except Exception:  # noqa: BLE001
+            pass
         services = CockpitServicesStatus(
             fastapi=ServiceHealth(status="up", latency_ms=0.0, detail="local-hub"),
             redis=redis_h,

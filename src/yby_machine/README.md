@@ -20,7 +20,10 @@ Gera um **micro-app offline** (PWA) a partir de um pedido em português. O model
 | `runtime.py` | Supervisor: circuit breaker (`timeout_ms` / `max_loop_steps`) e rollback do último spec válido. |
 | `share.py` | Export/inspect/install zero-servidor (`yby://app#v1.<sha256>.<payload>`). |
 | `qr_svg.py` | QR Code SVG local (stdlib), contraste de câmera com paleta YBY ZERO. |
-| `http.py` | API FastAPI: `POST /api/machine/generate`, `GET /api/machine/apps`, `GET /api/machine/apps/{app_id}`, `GET /api/machine/schema`, `GET /health`, `POST /api/v1/share/{export,inspect,install}`. |
+| `http.py` | API FastAPI: `POST /api/machine/generate`, `GET /api/machine/apps`, `GET /api/machine/apps/{app_id}`, `GET /api/machine/schema`, `GET /health`, `POST /api/v1/share/{export,inspect,install}`, rotas `/api/v1/supervisor/*`. |
+| `wasm_policy.py` | Política fail-closed: páginas Wasm, SHA-256, anti-SSRF, storage e ambiente do worker. |
+| `wasm_runtime.py` | Executor isolado em subprocesso; Extism real ou falha explícita se `libextism` faltar. |
+| `wasm_worker.py` | Worker JSON-line; nunca roda no event loop do FastAPI. |
 | `__init__.py` | Exporta `YBYSpec`, `compile_pwa`, `prompt_to_spec`, `yby_spec_json_schema`, `MachinePipeline`, `PipelineResult`, `InMemorySpecStore`, `OfflineHashEmbedder`. |
 
 ## Modo padrão (offline) vs adapters opcionais
@@ -67,6 +70,7 @@ PYTHONPATH=. .venv/bin/uvicorn src.yby_machine.http:app --port 8090
 # POST http://127.0.0.1:8090/api/v1/share/export
 # POST http://127.0.0.1:8090/api/v1/share/inspect
 # POST http://127.0.0.1:8090/api/v1/share/install
+# GET  http://127.0.0.1:8090/api/v1/supervisor/status
 ```
 
 CLI de share (offline):

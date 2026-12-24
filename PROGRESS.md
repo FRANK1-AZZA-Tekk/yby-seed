@@ -4,16 +4,16 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-24 (share QR + permissões + skills auto). **Branch:** `cursor/yby-share-permissions-skills`.
+**Atualizado:** 2026-12-24 (executor Extism + supervisor com auto-rollback). **Branch:** `cursor/yby-extism-supervisor`.
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | Contrato `permissions` no YBY-Spec, share zero-servidor via QR/SHA-256 e cristalização de `SKILL.md`. |
-| **Branch** | `cursor/yby-share-permissions-skills` |
+| **Tarefa desta linha** | Runtime Wasm sandboxed (Extism, worker isolado) e supervisor local com canary, circuit breaker e auto-rollback. |
+| **Branch** | `cursor/yby-extism-supervisor` |
 | **Validação local** | `make doctor` / `make lint` / `make test` (suíte completa). |
-| **Entrega** | `src/yby_machine/permissions.py`, `runtime.py`, `share.py`, `qr_svg.py`; rotas `/api/v1/share/*`; CLI `yby share` e `yby crystallize`; `src/skills/crystallize.py`. |
+| **Entrega** | `src/yby_machine/wasm_*.py`, `src/supervisor/*`, rotas `/api/v1/supervisor/*`, CLI `yby supervisor` e `python -m src.supervisor`; extra opcional `requirements-wasm.txt`. |
 | **Pendência real** | Push/PR só com confirmação explícita (pedido da tarefa). |
-| **Próxima sugerida** | Revisar e, se aprovado, publicar a branch. |
+| **Próxima sugerida** | Revisar a branch local; instalar Extism só se for exercitar o backend real. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
 ## Checklist de aceite do núcleo (consolidado)

@@ -9,6 +9,8 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from src.supervisor.api import include_supervisor
+from src.supervisor.engine import Supervisor, supervisor_from_env
 from src.yby_machine.cache import create_translate_cache_from_env
 from src.yby_machine.embedder import create_embedder_from_env
 from src.yby_machine.pipeline import MachinePipeline
@@ -73,20 +75,27 @@ def _build_default_pipeline() -> MachinePipeline:
     )
 
 
-def create_app(*, pipeline: MachinePipeline | None = None) -> FastAPI:
+def create_app(
+    *,
+    pipeline: MachinePipeline | None = None,
+    supervisor: Supervisor | None = None,
+) -> FastAPI:
     """App FastAPI do YBY Machine com lifespan leve só para fechar adapters opcionais."""
 
     active_pipeline = pipeline or _build_default_pipeline()
+    active_supervisor = supervisor or supervisor_from_env()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         try:
             yield
         finally:
+            active_supervisor.shutdown()
             await active_pipeline.close()
 
     app = FastAPI(title="YBY Machine", version="0.2.0", lifespan=lifespan)
     app.state.pipeline = active_pipeline
+    include_supervisor(app, active_supervisor)
 
     @app.get("/health")
     async def health() -> dict[str, str]:

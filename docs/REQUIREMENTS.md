@@ -10,6 +10,7 @@ Arquivos na **raiz** (Makefile, CI e `scripts/doctor.py` dependem disso). Não m
 | `requirements-iot.txt` | MQTT opcional (`paho-mqtt` também no core) | manual |
 | `requirements-mesh.txt` | Redis / pgvector (malha) | manual / `uv sync --extra mesh` |
 | `requirements-vision.txt` | FUSION-X opcional | manual |
+| `requirements-wasm.txt` | Extism/libextism opcional (runtime Wasm) | manual / extra `wasm` |
 
 Legado: `tests/requirements.txt` apenas **redireciona** para `requirements-dev.txt` (compatível com `scripts/setup-dev.sh`).
 

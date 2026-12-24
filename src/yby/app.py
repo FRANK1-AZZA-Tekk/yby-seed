@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import os
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, status
@@ -24,6 +25,8 @@ from src.yby.rea.schemas import ReaAnalysisEnvelope
 from src.yby.rea.tools import ReaToolError, build_analysis_envelope, diff_firmware_dumps
 from src.yby.routing.router import CognitiveRouter, RoutingExhaustedError
 from src.yby.routing.schemas import RouteRequest, RouteResponse
+from src.supervisor.api import include_supervisor
+from src.supervisor.engine import Supervisor, supervisor_from_env
 
 
 def _resolve_gateway_token(
@@ -63,10 +66,25 @@ def create_mesh_app(
     ble_bridge: BleGattBridge | None = None,
     rea_enabled: bool = False,
     rea_firmware_root: str | Path | None = None,
+    supervisor: Supervisor | None = None,
 ) -> FastAPI:
     """Fábrica testável do servidor HTTP da malha (não altera o gateway legado)."""
 
-    app = FastAPI(title="YBY Mesh Hub (4-Node Local-First)", version="0.2.0")
+    active_supervisor = supervisor if supervisor is not None else supervisor_from_env()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        try:
+            yield
+        finally:
+            active_supervisor.shutdown()
+
+    app = FastAPI(
+        title="YBY Mesh Hub (4-Node Local-First)",
+        version="0.2.0",
+        lifespan=lifespan,
+    )
+    include_supervisor(app, active_supervisor)
 
     def _guard(request: Request) -> None:
         ok, code, detail = check_token(

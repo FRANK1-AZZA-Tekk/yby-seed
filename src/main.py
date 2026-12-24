@@ -27,6 +27,7 @@ Comandos:
     reminders - Entrega de lembretes (once; sem sessão)
     painel  - Painel local de consulta (somente leitura, loopback)
     sentinel - Sentinela local (coletar → avaliar → notificar)
+    supervisor - Daemon local de micro-apps (status/run/rollback)
 """
 
 import asyncio
@@ -93,6 +94,41 @@ cli.add_command(assist_cli)
 cli.add_command(reminders_cli)
 cli.add_command(painel_cmd)
 cli.add_command(sentinel_cli)
+
+
+@cli.group("supervisor")
+def supervisor_cli() -> None:
+    """Supervisor local de micro-apps: status, monitor e rollback."""
+
+
+@supervisor_cli.command("status")
+def supervisor_status_cmd() -> None:
+    """Mostra o resumo do supervisor."""
+
+    from src.supervisor.cli import main as supervisor_main
+
+    raise SystemExit(supervisor_main(["status"]))
+
+
+@supervisor_cli.command("run")
+@click.option("--interval", default=5.0, show_default=True)
+def supervisor_run_cmd(interval: float) -> None:
+    """Monitor em foreground, sem root e sem systemd."""
+
+    from src.supervisor.cli import main as supervisor_main
+
+    raise SystemExit(supervisor_main(["run", "--interval", str(interval)]))
+
+
+@supervisor_cli.command("rollback")
+@click.option("--app-id", required=True)
+@click.option("--reason", default="rollback manual via CLI", show_default=True)
+def supervisor_rollback_cmd(app_id: str, reason: str) -> None:
+    """Rollback manual determinístico para last_known_good."""
+
+    from src.supervisor.cli import main as supervisor_main
+
+    raise SystemExit(supervisor_main(["rollback", "--app-id", app_id, "--reason", reason]))
 
 
 @cli.command(
