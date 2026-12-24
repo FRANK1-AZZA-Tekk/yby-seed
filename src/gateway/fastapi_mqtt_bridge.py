@@ -30,10 +30,12 @@ import logging
 import math
 
 import httpx
+from pydantic import ValidationError
 
 from .lancedb_client import LanceDBClient
 from .auth import check_token
 from .config import settings
+from .mqtt_listener import TelemetryPayload, mqtt_runtime, parse_telemetry_payload
 
 logger = logging.getLogger(__name__)
 
@@ -80,10 +82,10 @@ async def lifespan(_app: FastAPI):
     logger.info("🚀 Inicializando YBY SEED Gateway...")
     await db_client.init_tables()
 
-    from .mqtt_listener import mqtt_listener
+    from .mqtt_listener import mqtt_listener_supervised
 
     tasks = [
-        asyncio.create_task(mqtt_listener(mqtt_queue)),
+        asyncio.create_task(mqtt_listener_supervised(mqtt_queue)),
         asyncio.create_task(_telemetry_worker()),
     ]
     logger.info("✅ Gateway inicializado")
@@ -119,21 +121,15 @@ def _guard(headers) -> None:
 
 
 @app.post("/telemetry")
-async def receive_telemetry(data: Dict[str, Any], request: Request):
+async def receive_telemetry(data: TelemetryPayload, request: Request):
     """
     Endpoint HTTP para telemetria (fallback se MQTT falhar).
     """
     _guard(request.headers)
     try:
-        # Validar payload mínimo
-        required_fields = ["device_id", "timestamp", "metrics"]
-        for field in required_fields:
-            if field not in data:
-                raise HTTPException(status_code=400, detail=f"Campo obrigatório: {field}")
-
-        # Enfileirar para processamento assíncrono com backpressure não bloqueante
+        queued = data.model_dump()
         try:
-            mqtt_queue.put_nowait(data)
+            mqtt_queue.put_nowait(queued)
         except asyncio.QueueFull as exc:
             raise HTTPException(status_code=503, detail="Fila de telemetria cheia") from exc
 
@@ -184,10 +180,12 @@ async def websocket_telemetry(websocket: WebSocket):
 @app.get("/health")
 async def health_check():
     """Health check do gateway"""
+    mqtt_ok = bool(mqtt_runtime.get("connected"))
     return {
-        "status": "healthy",
+        "status": "healthy" if mqtt_ok else "degraded",
         "queue_size": mqtt_queue.qsize(),
         "websocket_clients": len(websocket_clients),
+        "mqtt": dict(mqtt_runtime),
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
 
@@ -253,21 +251,26 @@ async def process_batch(batch: List[Dict[str, Any]]) -> None:
     """
     for data in batch:
         try:
-            features = extract_features(data)
+            parsed = parse_telemetry_payload(data)
+        except (ValidationError, TypeError, ValueError) as exc:
+            logger.error("❌ Mensagem inválida descartada: %s", exc)
+            continue
+        try:
+            features = extract_features(parsed)
             embedding = await asyncio.to_thread(generate_embedding, features)
             await db_client.insert(
                 {
-                    "device_id": data["device_id"],
-                    "timestamp": data["timestamp"],
-                    "metrics": data["metrics"],
-                    "context": data.get("context", {}),
+                    "device_id": parsed["device_id"],
+                    "timestamp": parsed["timestamp"],
+                    "metrics": parsed["metrics"],
+                    "context": parsed.get("context", {}),
                     "features": features,
                     "vector": embedding,
                 }
             )
             for client_queue in list(_ws_queues.values()):
                 try:
-                    client_queue.put_nowait(data)
+                    client_queue.put_nowait(parsed)
                 except asyncio.QueueFull:
                     pass
         except Exception as e:

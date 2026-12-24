@@ -2,7 +2,7 @@
 MQTT Listener — Subscriber assíncrono com auto-reconnect
 
 Responsabilidade:
-- Assinar tópicos MQTT (yby/#)
+- Assinar tópicos MQTT (yby/telemetry/#)
 - Enfileirar mensagens para processamento (backpressure)
 - Auto-reconnect com backoff exponencial
 - Last Will Testament (LWT) para detectar desconexões
@@ -25,10 +25,56 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 import paho.mqtt.client as mqtt
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from .config import settings
 
 logger = logging.getLogger(__name__)
+
+MQTT_TELEMETRY_FILTER = "yby/telemetry/#"
+
+mqtt_runtime: dict[str, Any] = {
+    "status": "idle",
+    "connected": False,
+    "last_error": None,
+    "reconnects": 0,
+}
+
+
+class TelemetryPayload(BaseModel):
+    """Contrato mínimo de telemetria com limites de tamanho."""
+
+    device_id: str = Field(min_length=1, max_length=128)
+    timestamp: str = Field(min_length=1, max_length=64)
+    metrics: dict[str, Any]
+    context: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("device_id", "timestamp")
+    @classmethod
+    def _strip_required(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("campo obrigatório vazio")
+        return cleaned
+
+    @field_validator("metrics")
+    @classmethod
+    def _metrics_limited(cls, value: dict[str, Any]) -> dict[str, Any]:
+        if len(value) > 64:
+            raise ValueError("metrics excede 64 chaves")
+        return value
+
+
+def parse_telemetry_payload(data: dict[str, Any]) -> dict[str, Any]:
+    payload = TelemetryPayload.model_validate(data)
+    parsed = payload.model_dump()
+    if "_metadata" in data:
+        parsed["_metadata"] = data["_metadata"]
+    return parsed
+
+
+def _set_mqtt_state(**fields: Any) -> None:
+    mqtt_runtime.update(fields)
 
 
 def _configure_mqtt_security(client: Any) -> None:
@@ -55,6 +101,7 @@ async def mqtt_listener(queue: asyncio.Queue[Any]) -> None:
         queue: asyncio.Queue para enfileirar mensagens (backpressure)
     """
     logger.info("📡 Iniciando MQTT listener...")
+    _set_mqtt_state(status="connecting", connected=False)
 
     loop = asyncio.get_running_loop()
     client_kwargs: dict[str, Any] = {
@@ -105,9 +152,11 @@ async def mqtt_listener(queue: asyncio.Queue[Any]) -> None:
         await asyncio.Event().wait()
     except asyncio.CancelledError:
         logger.info("🛑 Encerrando MQTT listener...")
+        _set_mqtt_state(status="stopped", connected=False)
         raise
     except Exception as e:
         logger.error(f"❌ Erro ao conectar MQTT: {e}")
+        _set_mqtt_state(status="error", connected=False, last_error=type(e).__name__)
         raise
     finally:
         if started:
@@ -115,6 +164,32 @@ async def mqtt_listener(queue: asyncio.Queue[Any]) -> None:
                 client.loop_stop()
             finally:
                 client.disconnect()
+        if mqtt_runtime.get("status") != "stopped":
+            _set_mqtt_state(connected=False)
+
+
+async def mqtt_listener_supervised(queue: asyncio.Queue[Any]) -> None:
+    """Mantém o listener vivo com reconexão e backoff exponencial."""
+
+    delay = 1.0
+    while True:
+        try:
+            _set_mqtt_state(status="connecting")
+            await mqtt_listener(queue)
+            delay = 1.0
+        except asyncio.CancelledError:
+            _set_mqtt_state(status="stopped", connected=False)
+            raise
+        except Exception as exc:
+            mqtt_runtime["reconnects"] = int(mqtt_runtime.get("reconnects") or 0) + 1
+            _set_mqtt_state(
+                status="reconnecting",
+                connected=False,
+                last_error=type(exc).__name__,
+            )
+            logger.error("MQTT listener caiu (%s); nova tentativa em %.0fs", type(exc).__name__, delay)
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, 60.0)
 
 
 def on_connect(client, userdata, flags, rc):
@@ -122,9 +197,10 @@ def on_connect(client, userdata, flags, rc):
     if rc == 0:
         logger.info("✅ MQTT conectado com sucesso")
         
-        # Assinar tópicos
-        client.subscribe("yby/#", qos=1)
-        logger.info("📥 Assinando tópicos: yby/#")
+        _set_mqtt_state(status="connected", connected=True, last_error=None)
+        # Assinar só telemetria; yby/status é LWT/publicação, não ingestão.
+        client.subscribe(MQTT_TELEMETRY_FILTER, qos=1)
+        logger.info("📥 Assinando tópicos: %s", MQTT_TELEMETRY_FILTER)
         
         # Publicar status online
         client.publish(
@@ -140,6 +216,7 @@ def on_connect(client, userdata, flags, rc):
 
 def on_disconnect(client, userdata, rc):
     """Callback: desconexão detectada"""
+    _set_mqtt_state(connected=False, status="disconnected")
     if rc != 0:
         logger.warning(f"⚠️  MQTT desconectado inesperadamente: rc={rc}")
         # Auto-reconnect será acionado automaticamente
@@ -201,18 +278,20 @@ def on_message(client, userdata, msg) -> None:
             )
             return
         topic = str(getattr(msg, "topic", "") or "")
-        if not topic.startswith("yby/"):
+        if topic == "yby/status" or not (
+            topic == "yby/telemetry" or topic.startswith("yby/telemetry/")
+        ):
             logger.warning("iot_mqtt_gateway_topic_rejected", extra={"topic": topic})
             return
         data = json.loads(raw.decode("utf-8"))
         if not isinstance(data, dict):
             logger.warning("iot_mqtt_gateway_invalid_payload_type")
             return
-        # Soft schema: telemetria tipada exige device_id; demais tópicos yby/* passam.
-        if topic.startswith("yby/telemetry") or "device_id" in data:
-            if not str(data.get("device_id", "")).strip():
-                logger.warning("iot_mqtt_gateway_missing_device_id", extra={"topic": topic})
-                return
+        try:
+            data = parse_telemetry_payload(data)
+        except ValidationError:
+            logger.warning("iot_mqtt_gateway_invalid_telemetry", extra={"topic": topic})
+            return
         data["_metadata"] = {
             "topic": topic,
             "qos": msg.qos,

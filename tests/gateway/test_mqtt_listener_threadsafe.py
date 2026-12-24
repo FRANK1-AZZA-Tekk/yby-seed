@@ -62,7 +62,7 @@ async def test_concurrent_callbacks_shutdown_without_deadlock() -> None:
     def worker(i: int) -> None:
         barrier.wait(timeout=2)
         msg = MagicMock(
-            topic=f"yby/t{i}",
+            topic=f"yby/telemetry/t{i}",
             payload=json.dumps({"device_id": f"w{i}", "timestamp": "t", "metrics": {}}).encode(),
             qos=0,
         )
