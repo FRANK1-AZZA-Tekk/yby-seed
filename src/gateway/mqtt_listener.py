@@ -111,7 +111,7 @@ async def mqtt_listener(queue: asyncio.Queue[Any]) -> None:
         "userdata": {"queue": queue, "loop": loop},
     }
     if hasattr(mqtt, "CallbackAPIVersion"):
-        client_kwargs["callback_api_version"] = mqtt.CallbackAPIVersion.VERSION1
+        client_kwargs["callback_api_version"] = mqtt.CallbackAPIVersion.VERSION2
     client = mqtt.Client(**client_kwargs)
 
     # Callbacks
@@ -193,39 +193,42 @@ async def mqtt_listener_supervised(queue: asyncio.Queue[Any]) -> None:
             delay = min(delay * 2, 60.0)
 
 
-def on_connect(client, userdata, flags, rc):
-    """Callback: conexão estabelecida"""
-    if rc == 0:
+def on_connect(client, userdata, flags, reason_code, properties=None):
+    """Callback VERSION2: conexão estabelecida."""
+    del userdata, flags, properties
+    if reason_code == 0:
         logger.info("✅ MQTT conectado com sucesso")
-        
+
         _set_mqtt_state(status="connected", connected=True, last_error=None)
         # Assinar só telemetria; yby/status é LWT/publicação, não ingestão.
         client.subscribe(MQTT_TELEMETRY_FILTER, qos=1)
         logger.info("📥 Assinando tópicos: %s", MQTT_TELEMETRY_FILTER)
-        
+
         # Publicar status online
         client.publish(
             topic="yby/status",
             payload=f"{settings.MQTT_CLIENT_ID} online",
             qos=1,
-            retain=True
+            retain=True,
         )
-    
+
     else:
-        logger.error(f"❌ Falha ao conectar MQTT: rc={rc}")
+        logger.error("❌ Falha ao conectar MQTT: rc=%s", reason_code)
 
 
-def on_disconnect(client, userdata, rc):
-    """Callback: desconexão detectada"""
+def on_disconnect(client, userdata, disconnect_flags, reason_code, properties=None):
+    """Callback VERSION2: desconexão detectada."""
+    del client, userdata, disconnect_flags, properties
     _set_mqtt_state(connected=False, status="disconnected")
-    if rc != 0:
-        logger.warning(f"⚠️  MQTT desconectado inesperadamente: rc={rc}")
+    if reason_code != 0:
+        logger.warning("⚠️  MQTT desconectado inesperadamente: rc=%s", reason_code)
         # Auto-reconnect será acionado automaticamente
 
 
-def on_subscribe(client, userdata, mid, granted_qos):
-    """Callback: subscrição confirmada"""
-    logger.info(f"✅ Subscrição confirmada: mid={mid}, qos={granted_qos}")
+def on_subscribe(client, userdata, mid, reason_codes, properties=None):
+    """Callback VERSION2: subscrição confirmada."""
+    del client, userdata, properties
+    logger.info("✅ Subscrição confirmada: mid=%s, qos=%s", mid, reason_codes)
 
 
 def enqueue_mqtt_payload(

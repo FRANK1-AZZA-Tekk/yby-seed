@@ -17,7 +17,7 @@ if "lancedb" not in sys.modules:
 
 from src.gateway import fastapi_mqtt_bridge as bridge  # noqa: E402
 from src.gateway.config import Settings  # noqa: E402
-from src.gateway.mqtt_listener import on_connect, on_message  # noqa: E402
+from src.gateway.mqtt_listener import on_connect, on_disconnect, on_message  # noqa: E402
 
 
 @pytest.mark.asyncio
@@ -55,7 +55,7 @@ async def test_status_e_topico_fora_de_telemetria_sao_ignorados() -> None:
 
 def test_on_connect_assina_somente_telemetria() -> None:
     client = MagicMock()
-    on_connect(client, {}, None, 0)
+    on_connect(client, {}, None, 0, None)
     topics = [call.args[0] if call.args else call.kwargs.get("topic") for call in client.subscribe.call_args_list]
     flat = []
     for item in topics:
@@ -66,6 +66,32 @@ def test_on_connect_assina_somente_telemetria() -> None:
     assert flat
     assert all(str(t).startswith("yby/telemetry") for t in flat)
     assert not any(str(t) in {"yby/#", "yby/status"} for t in flat)
+
+
+def test_on_connect_v2_reasoncode_sucesso_e_falha() -> None:
+    from paho.mqtt.packettypes import PacketTypes
+    from paho.mqtt.reasoncodes import ReasonCode
+
+    ok = ReasonCode(PacketTypes.CONNACK, identifier=0)
+    refused = ReasonCode(PacketTypes.CONNACK, identifier=135)  # Not authorized (MQTT5)
+
+    client_ok = MagicMock()
+    on_connect(client_ok, {}, None, ok, None)
+    client_ok.subscribe.assert_called()
+
+    client_fail = MagicMock()
+    on_connect(client_fail, {}, None, refused, None)
+    client_fail.subscribe.assert_not_called()
+    client_fail.publish.assert_not_called()
+
+
+def test_on_disconnect_v2_marca_desconectado() -> None:
+    from src.gateway import mqtt_listener as listener_mod
+
+    listener_mod.mqtt_runtime["connected"] = True
+    on_disconnect(MagicMock(), {}, None, 0, None)
+    assert listener_mod.mqtt_runtime["connected"] is False
+    assert listener_mod.mqtt_runtime["status"] == "disconnected"
 
 
 @pytest.mark.asyncio

@@ -9,11 +9,10 @@ import pytest
 
 from src.iot.client import MQTTClient
 from src.iot.config import IoTConfig
-from src.iot.handlers import parse_message_safe
+from src.iot.handlers import IoTEventType, SensorEvent, parse_message_safe
 from src.iot.mem0_bridge import EpisodeStore, save_episode_via_pipeline
 from src.iot.message_queue import BoundedMessageQueue
 from src.iot.reconnect import next_reconnect_delay
-from src.iot.handlers import SensorEvent, IoTEventType
 from src.memory.episode_guard import EpisodeGuard
 from src.memory.episode_pipeline import EpisodePipeline
 from src.memory.pending_queue import PendingEpisodeQueue
@@ -50,10 +49,10 @@ def test_mqtt_reconnect_schedules_with_cap(monkeypatch: pytest.MonkeyPatch) -> N
         autoconnect=False,
         schedule_reconnect=capture,
     )
-    client._on_disconnect(mock, None, 1)
-    client._on_disconnect(mock, None, 1)
-    client._on_disconnect(mock, None, 1)
-    client._on_disconnect(mock, None, 1)
+    client._on_disconnect(mock, None, None, 1, None)
+    client._on_disconnect(mock, None, None, 1, None)
+    client._on_disconnect(mock, None, None, 1, None)
+    client._on_disconnect(mock, None, None, 1, None)
     assert len(scheduled) == 3
     assert client.reconnect_attempts == 3
 
@@ -62,7 +61,7 @@ def test_mqtt_on_connect_resets_reconnect_attempts() -> None:
     cfg = IoTConfig.from_env({})
     client = MQTTClient(cfg, mqtt_client=MagicMock(), autoconnect=False)
     client._reconnect_attempt = 2
-    client._on_connect(MagicMock(), None, None, 0)
+    client._on_connect(MagicMock(), None, None, 0, None)
     assert client.reconnect_attempts == 0
 
 
