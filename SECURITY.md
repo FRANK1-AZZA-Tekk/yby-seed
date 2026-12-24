@@ -2,7 +2,18 @@
 
 > **v1 (PC Hub):** ameaça principal é **execução de shell** via `yby run` — mitigada por allowlist ([D10](DECISIONS.md)), confirmação e `src/actions`. Gateway MQTT (`src/gateway`) é legado; se ativo, trate o broker como confiável. Demais seções sobre Docker/MQTT em massa referem-se ao desenho histórico.
 
+## Versões suportadas
+
+| Versão | Suporte |
+|---|---|
+| `0.2.x` (atual, `pyproject.toml`) | Recebe correção de segurança |
+| `< 0.2` | Sem suporte |
+
+O núcleo v1 (`ask`, safety, vault, voz) é o alvo das correções. Módulos marcados como legado em [`src/README.md`](src/README.md) só entram se a falha for explorável no PC Hub.
+
 ## 🛡️ Reportando uma Vulnerabilidade
+
+**Canal privado:** e-mail **alissonfaria4@gmail.com**. Não use issue pública do GitHub.
 
 Levamos a segurança do YBY SEED muito a sério. Se você identificar uma vulnerabilidade, siga as diretrizes abaixo.
 
@@ -93,4 +104,4 @@ Agradecemos aos pesquisadores que reportaram vulnerabilidades:
 ---
 
 **Contato:** alissonfaria4@gmail.com  
-**Última atualização:** 2026-10-08
+**Última atualização:** 2026-12-24
