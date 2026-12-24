@@ -17,8 +17,9 @@ Modelo:
 Licença: MIT
 """
 
-from typing import Dict, Any, List
 import logging
+from typing import Any, Dict, List
+
 from litellm import completion  # LiteLLM wrapper
 
 logging.basicConfig(level=logging.INFO)

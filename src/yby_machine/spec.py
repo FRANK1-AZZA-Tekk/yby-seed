@@ -10,7 +10,6 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from src.yby_machine.permissions import MicroAppPermissions
 
-
 _IDENT = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
 _PHONE_E164 = re.compile(r"^\+?[0-9]{10,15}$")
 # EMV QR estático BR Code começa tipicamente com 000201

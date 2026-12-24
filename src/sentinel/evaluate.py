@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from src.sentinel.config import SentinelConfig
-from src.sentinel.models import Incident, KNOWN_RULES, ProbeSnapshot, SentinelRuntime
+from src.sentinel.models import KNOWN_RULES, Incident, ProbeSnapshot, SentinelRuntime
 from src.sentinel.store import active_for_rule
 
 

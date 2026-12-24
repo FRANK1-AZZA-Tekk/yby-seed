@@ -9,11 +9,12 @@ Uso:
     python scripts/validate_skills.py skills/backup-automation
 """
 
-import yaml
 import re
 import sys
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
+
+import yaml
 
 
 class SkillValidator:

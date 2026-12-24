@@ -16,7 +16,11 @@ from src.yby.cockpit.service import CockpitService
 from src.yby.cockpit.ui import STATIC_DIR
 from src.yby.obsidian_rag import InMemoryObsidianStore, ObsidianVaultIndexer
 from src.yby_machine.fallback import fallback_spec_from_prompt
-from src.yby_machine.permissions import ExecutionPermissions, MicroAppPermissions, NetworkPermissions
+from src.yby_machine.permissions import (
+    ExecutionPermissions,
+    MicroAppPermissions,
+    NetworkPermissions,
+)
 from src.yby_machine.share import export_share
 from tests.wasm_fixtures import MINIMAL_WASM
 

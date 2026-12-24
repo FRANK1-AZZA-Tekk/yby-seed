@@ -54,10 +54,10 @@ target-version = "py311"
 line-length = 100
 
 [tool.ruff.lint]
-# O default do Ruff 0.17 inclui UP, SIM e E501 e marca centenas de achados
-# anteriores a este PR. O CI aplica pyflakes e erros de sintaxe (E9) para o
-# job chegar aos testes. O código novo também fica limpo em E, F e I.
-select = ["E9", "F"]
+# Gate gradual: E9 (sintaxe) + F (pyflakes) + I (isort).
+# E (inclui E501), B, S e UP ficam de fora: o legado gera dezenas a milhares
+# de achados (S101 em testes, E501, anotações antigas). Não desligar E9/F.
+select = ["E9", "F", "I"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

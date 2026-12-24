@@ -6,11 +6,11 @@ import os
 import re
 import time
 from dataclasses import dataclass
-
-from src.engine.config import DEFAULT_CLOUD_MAX_OUTPUT_TOKENS
 from typing import Any, Protocol
 
 import requests
+
+from src.engine.config import DEFAULT_CLOUD_MAX_OUTPUT_TOKENS
 
 DEFAULT_OLLAMA_KEEP_ALIVE = "30m"
 DEFAULT_OLLAMA_NUM_CTX = 4096

@@ -18,10 +18,10 @@ Benchmark (16GB RAM):
 Licença: BSD-2 (jemalloc) / MIT (mimalloc)
 """
 
+import logging
 import os
 import subprocess
 import sys
-import logging
 from typing import Optional
 
 logger = logging.getLogger(__name__)

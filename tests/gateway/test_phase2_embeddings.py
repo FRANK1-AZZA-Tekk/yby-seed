@@ -16,7 +16,6 @@ if "lancedb" not in sys.modules:
 from src.gateway import fastapi_mqtt_bridge as bridge  # noqa: E402
 from src.gateway.config import Settings, load_settings  # noqa: E402
 
-
 NUMERIC = {
     "device_id": "watch-001",
     "timestamp": "2026-12-24T00:00:00Z",

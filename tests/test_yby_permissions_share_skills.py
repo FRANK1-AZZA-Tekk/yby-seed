@@ -32,6 +32,7 @@ from src.yby_machine.permissions import (
 from src.yby_machine.runtime import RuntimeOk, RuntimeViolation, SpecSupervisor
 from src.yby_machine.share import (
     QR_MAX_BYTES,
+    build_package,
     decode_v1_fragment,
     encode_envelope,
     export_share,
@@ -39,7 +40,6 @@ from src.yby_machine.share import (
     inspect_share,
     install_share,
     package_canonical_bytes,
-    build_package,
 )
 from src.yby_machine.spec import YBYSpec
 

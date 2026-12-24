@@ -8,6 +8,8 @@ from collections.abc import Mapping
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 
 from src.gateway.auth import check_token
+from src.supervisor.api import include_supervisor
+from src.supervisor.engine import Supervisor, supervisor_from_env
 from src.yby.cockpit.schemas import (
     CockpitStatusResponse,
     CockpitWebhookRequest,
@@ -15,8 +17,6 @@ from src.yby.cockpit.schemas import (
 )
 from src.yby.cockpit.service import CockpitActionError, CockpitService
 from src.yby.cockpit.ui import include_cockpit_ui
-from src.supervisor.api import include_supervisor
-from src.supervisor.engine import Supervisor, supervisor_from_env
 
 
 def _resolve_cockpit_token(

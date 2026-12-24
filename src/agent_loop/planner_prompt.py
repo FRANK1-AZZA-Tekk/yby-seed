@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 from collections.abc import Mapping, Sequence
+
 OMITTED_STEPS_KEY = "_yby_planner_omitted_steps"
 PLANNER_NOTE_KEY = "_yby_planner_note"
 REDUCED_OBSERVATION_MARKER = "…[observação reduzida pelo limite do planner]…"

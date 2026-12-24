@@ -18,25 +18,25 @@ Backpressure:
 Licença: MIT
 """
 
-from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, WebSocket, HTTPException
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-from asyncio import Queue
-from typing import List, Dict, Any
 import asyncio
-from datetime import datetime, timezone
 import hashlib
 import json
 import logging
 import math
+from asyncio import Queue
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from typing import Any, Dict, List
 
 import httpx
+from fastapi import FastAPI, HTTPException, Request, WebSocket
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
-from .lancedb_client import LanceDBClient
 from .auth import check_token
 from .config import settings
+from .lancedb_client import LanceDBClient
 from .mqtt_listener import TelemetryPayload, mqtt_runtime, parse_telemetry_payload
 from .queue_batch import collect_queue_batch
 

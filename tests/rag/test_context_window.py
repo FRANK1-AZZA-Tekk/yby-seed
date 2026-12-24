@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import time
 
-from src.rag.context_window import RankedSnippet, estimate_tokens, join_snippets, sliding_context_window
+from src.rag.context_window import (
+    RankedSnippet,
+    estimate_tokens,
+    join_snippets,
+    sliding_context_window,
+)
 from src.rag.search_cache import RagCaches, cache_key
 
 

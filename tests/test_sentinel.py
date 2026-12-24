@@ -7,7 +7,7 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from src.assist.config import AssistConfig, AppEntry
+from src.assist.config import AppEntry, AssistConfig
 from src.assist.router import ScriptedAssistPlanner
 from src.assist.session import AssistSession
 from src.assist.types import ToolProposal

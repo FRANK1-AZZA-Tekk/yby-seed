@@ -8,7 +8,8 @@ Uso:
 """
 
 import ast
-from typing import Tuple, List
+from typing import List, Tuple
+
 from loguru import logger
 
 

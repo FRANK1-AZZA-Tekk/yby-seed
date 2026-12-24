@@ -20,7 +20,6 @@ from src.agent_loop.planner_prompt import (
 from src.agent_loop.schemas import parse_planner_step
 from src.agent_loop.tools import default_tool_registry
 
-
 SYSTEM = OllamaJsonPlanner.SYSTEM
 
 
