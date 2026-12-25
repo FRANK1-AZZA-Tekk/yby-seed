@@ -4,9 +4,9 @@ set -e
 echo "🚀 Setting up YBY SEED development environment..."
 
 # Install Python dependencies
-if [ -f "tests/requirements.txt" ]; then
+if [ -f "requirements-hashed.txt" ] && [ -f "requirements-dev-hashed.txt" ]; then
     echo "📦 Installing Python dependencies..."
-    pip install --no-cache-dir -r tests/requirements.txt
+    pip install --no-cache-dir --require-hashes -r requirements-hashed.txt -r requirements-dev-hashed.txt
 fi
 
 # Install PlatformIO for ESP32 development

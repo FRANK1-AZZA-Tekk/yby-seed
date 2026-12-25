@@ -31,7 +31,7 @@ help:
 
 setup: $(VENV_BIN)/pip
 	$(VENV_BIN)/pip install --upgrade pip
-	$(VENV_BIN)/pip install -r requirements.txt -r requirements-dev.txt
+	$(VENV_BIN)/pip install --require-hashes -r requirements-hashed.txt -r requirements-dev-hashed.txt
 	@echo ""
 	@echo "Setup OK. Próximo: ollama pull qwen2.5-coder:3b"
 	@echo "Leia: docs/DEV.md"
@@ -40,7 +40,7 @@ $(VENV_BIN)/pip:
 	$(PYTHON) -m venv $(VENV)
 
 install-dev: $(VENV_BIN)/pip
-	$(VENV_BIN)/pip install -r requirements-dev.txt
+	$(VENV_BIN)/pip install --require-hashes -r requirements-hashed.txt -r requirements-dev-hashed.txt
 
 doctor:
 	PYTHONPATH=. $(PY) scripts/doctor.py

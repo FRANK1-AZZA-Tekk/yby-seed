@@ -19,6 +19,8 @@ def test_core_governance_files_exist() -> None:
         ".env.example",
         "requirements.txt",
         "requirements-dev.txt",
+        "requirements-hashed.txt",
+        "requirements-dev-hashed.txt",
         "config/safety-allowlist.txt",
         "config/agent-policy.yaml",
         "scripts/doctor.py",
