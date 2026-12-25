@@ -19,7 +19,7 @@ Jobs bloqueantes (falha = PR vermelho), matriz Python **3.11** e **3.12**:
 
 1. **Doctor** — `pip install --require-hashes`; `make doctor`
 2. **Lint** — `make lint` (`ruff check src tests`; regras `E9`, `F`, `I`; `S` e `B` só em `src/security`, `src/gateway` e `src/supervisor`)
-3. **Test** — `make test` (`pytest tests -q`)
+3. **Test** — `make test` (`pytest tests -q`). No runner `ubuntu-24.04`, o job libera user namespace (`kernel.apparmor_restrict_unprivileged_userns=0`) para o sandbox conseguir isolar a rede. Sem isso o executor recusa a execução e os testes de código seguro falham.
 4. **SBOM** — `pip install cyclonedx-bom` no job; gera `sbom.cdx.json`; publica com `actions/upload-artifact`
 5. **Cockpit Vitest** — `ui/cockpit` existe (`package.json` + `package-lock.json`); `npm ci` + `npm test`
 
