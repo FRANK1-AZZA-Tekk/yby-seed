@@ -18,3 +18,6 @@ paho-mqtt>=1.6.1
 requests>=2.31.0
 httpx>=0.27.0
 pyyaml>=6.0
+
+# A matriz do CI inclui Python 3.11. rpds-py 2026.12.2 exige >=3.12.
+rpds-py<2026.12

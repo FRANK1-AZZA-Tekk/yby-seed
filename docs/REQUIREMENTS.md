@@ -26,6 +26,6 @@ Regenerar os locks (não adiciona `pip-tools` ao repositório; instale só na ho
 .venv/bin/pip-compile --generate-hashes --allow-unsafe --constraint=requirements-hashed.txt --output-file=requirements-dev-hashed.txt requirements-dev.txt
 ```
 
-Os locks atuais foram gerados com Python 3.12. Instalação: `pip install --require-hashes -r requirements-hashed.txt -r requirements-dev-hashed.txt`.
+Os locks atuais foram gerados com Python 3.12. `requirements.txt` limita `rpds-py<2026.12` porque `2026.12.2` exige Python `>=3.12` e a matriz bloqueante inclui 3.11. Instalação: `pip install --require-hashes -r requirements-hashed.txt -r requirements-dev-hashed.txt`.
 
 Ver também [DEV.md](DEV.md). Por que `uv` fica fora: [ARQUITETURA-DECISOES.md](ARQUITETURA-DECISOES.md).
