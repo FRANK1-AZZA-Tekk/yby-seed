@@ -94,7 +94,20 @@ Supervisor local (montado junto em várias fábricas): prefixo `/api/v1/supervis
 - Caminho `yby ask` continua sem chamar o Core.
 - Indexação semântica O2 e qualquer ponte PhoneBox **além** das rotas e do tópico acima não são afirmadas aqui como fatia extra.
 
-## 6. Referências
+## 6. Por que uv fica fora
+
+O caminho oficial de instalação e de CI é **pip** + `.venv`. A regra do repositório (`yby-seed`: ambiente) manda usar `.venv/bin/python` e **nunca** `uv`.
+
+Motivos vigentes:
+
+- O contrato local e o `Makefile` já instalam com pip. Trocar o resolvedor mudaria o comando de setup, o cache do CI e a forma de reproduzir o ambiente.
+- `uv` não está no gate documentado (`make setup`, `make doctor`, `make lint`, `make test`). Introduzi-lo exigiria aprovação de dependência e de contrato.
+- O pin com hashes usa `pip-compile --generate-hashes` e `pip install --require-hashes`. Isso cobre integridade dos artefatos sem adotar outro gerenciador.
+- `requirements.txt` e `requirements-dev.txt` continuam sendo a fonte das faixas (incluindo o teto do LiteLLM). Os arquivos `requirements-hashed.txt` e `requirements-dev-hashed.txt` são o lock instalável. `pip-tools` não entra nas dependências do repositório: a geração é um passo de manutenção com instalação temporária.
+
+Por isso o CI não usa `uv run`, `uv sync` nem `uv.lock`.
+
+## 7. Referências
 
 - [[pc-hub]]
 - [docs/WATCH_CONTRACTS.md](WATCH_CONTRACTS.md)

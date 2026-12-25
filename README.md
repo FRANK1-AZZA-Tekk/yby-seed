@@ -60,7 +60,7 @@ ollama pull qwen2.5-coder:3b
 python yby.py ask "explica uma lista em Python"
 ```
 
-Equivalente sem Make: `python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt -r requirements-dev.txt`.
+Equivalente sem Make: `python3 -m venv .venv && source .venv/bin/activate && pip install --require-hashes -r requirements-hashed.txt -r requirements-dev-hashed.txt`.
 
 `ask` responde em texto e não executa shell. Com `YBY_VAULT_PATH` configurada, pode gravar notas curtas automaticamente no vault para conteúdo memorizável (`--no-memory` ou `YBY_AUTO_MEMORY=0` desabilitam). O modelo local padrão é `qwen2.5-coder:3b`. Pedidos longos, com várias perguntas, ou com frases como "pensa mais", vão para a nuvem (OpenRouter free). `--heavy` força esse caminho. As regras e os limites estão em `src/engine/routing.py` e nas variáveis `YBY_*` de `.env.example`.
 

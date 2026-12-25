@@ -9,8 +9,7 @@ make setup                            # venv + requirements + requirements-dev
 # ou:
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-pip install -r requirements-dev.txt   # ruff, pytest
+pip install --require-hashes -r requirements-hashed.txt -r requirements-dev-hashed.txt   # ruff, pytest
 # opcionais: requirements-{voice,iot,mesh,vision}.txt — ver REQUIREMENTS.md
 ollama pull qwen2.5-coder:3b
 cp .env.example .env                  # preencha chaves só no .env local

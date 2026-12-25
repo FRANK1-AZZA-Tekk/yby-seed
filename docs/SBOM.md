@@ -4,9 +4,9 @@ Inventário gerado neste ambiente a partir de `requirements*.txt` e das versões
 
 ## Limitação
 
-- `cyclonedx` / `cyclonedx-py` **não** estão instalados nem declarados. Não foi gerado SBOM CycloneDX.
+- Este inventário local não é o SBOM CycloneDX. O job `sbom` do CI instala `cyclonedx-bom` só no runner e publica `sbom.cdx.json`.
 - `uv export` é proibido pela regra local (`nunca uv`).
-- Dependência nova exige aprovação; nenhum scanner foi instalado para este dossiê.
+- `cyclonedx-bom`, `pip-audit` e `bandit` não entram nos `requirements*.txt` do repositório.
 - Pacotes opcionais (voz, visão, mesh, IoT, Wasm, REA) só aparecem como instalados se já estavam no `.venv`.
 - Gerado em: 2026-12-24T23:00:07Z (UTC).
 - Interpretador: `3.12.3`.
