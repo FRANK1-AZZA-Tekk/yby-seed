@@ -233,7 +233,7 @@ class Supervisor:
                 from datetime import datetime
 
                 ts = datetime.fromisoformat(raw_ts.replace("Z", "+00:00")).timestamp()
-            except Exception:  # noqa: BLE001
+            except (TypeError, ValueError):
                 continue
             if ts >= cutoff:
                 count += 1

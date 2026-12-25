@@ -99,7 +99,7 @@ async def lifespan(_app: FastAPI):
             try:
                 await ws.close()
             except Exception:  # noqa: BLE001
-                pass
+                logger.debug("Falha ao fechar websocket no shutdown", exc_info=True)
         websocket_clients.clear()
 
 
@@ -145,9 +145,9 @@ async def receive_telemetry(data: TelemetryPayload, request: Request):
 
     except HTTPException:
         raise
-    except Exception:
+    except Exception as exc:
         logger.exception("❌ Erro ao receber telemetria")
-        raise HTTPException(status_code=500, detail="Erro interno ao processar telemetria.")
+        raise HTTPException(status_code=500, detail="Erro interno ao processar telemetria.") from exc
 
 
 @app.websocket("/ws/telemetry")
@@ -178,7 +178,7 @@ async def websocket_telemetry(websocket: WebSocket):
         try:
             await websocket.close()
         except Exception:  # noqa: BLE001
-            pass
+            logger.debug("Falha ao fechar websocket de telemetria", exc_info=True)
 
 
 @app.get("/health")
@@ -210,9 +210,9 @@ async def get_metrics(device_id: str, request: Request, limit: int = 100):
             "data": metrics,
         }
 
-    except Exception:
+    except Exception as exc:
         logger.exception("❌ Erro ao recuperar métricas")
-        raise HTTPException(status_code=500, detail="Erro interno ao recuperar métricas.")
+        raise HTTPException(status_code=500, detail="Erro interno ao recuperar métricas.") from exc
 
 
 @app.post("/vectors/search")
@@ -240,9 +240,9 @@ async def search_vectors(query: str, request: Request, top_k: int = 5):
             "results": results,
         }
 
-    except Exception:
+    except Exception as exc:
         logger.exception("❌ Erro ao buscar vetores")
-        raise HTTPException(status_code=500, detail="Erro interno na busca vetorial.")
+        raise HTTPException(status_code=500, detail="Erro interno na busca vetorial.") from exc
 
 
 _TEXT_KEYS = ("text", "message", "note", "query", "summary")

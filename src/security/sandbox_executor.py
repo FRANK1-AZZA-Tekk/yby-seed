@@ -31,7 +31,7 @@ from src.security.ast_guard import SAFE_IMPORTS
 
 def _probe_isolation(argv: list[str]) -> bool:
     try:
-        completed = subprocess.run(
+        completed = subprocess.run(  # noqa: S603 — argv interno, shell=False
             argv,
             check=False,
             capture_output=True,
@@ -161,7 +161,7 @@ class SandboxExecutor:
             
             # 5. Executa com isolamento
             try:
-                process = subprocess.Popen(
+                process = subprocess.Popen(  # noqa: S603 — argv interno, shell=False
                     cmd,
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,

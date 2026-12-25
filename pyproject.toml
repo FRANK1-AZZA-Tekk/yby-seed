@@ -54,10 +54,42 @@ target-version = "py311"
 line-length = 100
 
 [tool.ruff.lint]
-# Gate gradual: E9 (sintaxe) + F (pyflakes) + I (isort).
-# E (inclui E501), B, S e UP ficam de fora: o legado gera dezenas a milhares
-# de achados (S101 em testes, E501, anotações antigas). Não desligar E9/F.
-select = ["E9", "F", "I"]
+# Gate gradual: E9 (sintaxe) + F (pyflakes) + I (isort) + S/B só nos pacotes abaixo.
+# E (inclui E501) e UP ficam de fora: o legado gera dezenas a milhares de achados.
+# S e B ficam ativos em src/security, src/gateway e src/supervisor.
+# O restante de src e tests ignora S e B (S101 em testes, volume legado).
+select = ["E9", "F", "I", "S", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "B"]
+"examples/**" = ["S", "B"]
+"scripts/**" = ["S", "B"]
+"process-manager/**" = ["S", "B"]
+"src/__init__.py" = ["S", "B"]
+"src/main.py" = ["S", "B"]
+"src/actions/**" = ["S", "B"]
+"src/agent_loop/**" = ["S", "B"]
+"src/agents/**" = ["S", "B"]
+"src/assist/**" = ["S", "B"]
+"src/core/**" = ["S", "B"]
+"src/engine/**" = ["S", "B"]
+"src/evaluation/**" = ["S", "B"]
+"src/evo/**" = ["S", "B"]
+"src/iot/**" = ["S", "B"]
+"src/memory/**" = ["S", "B"]
+"src/monitoring/**" = ["S", "B"]
+"src/painel/**" = ["S", "B"]
+"src/platform/**" = ["S", "B"]
+"src/rag/**" = ["S", "B"]
+"src/router/**" = ["S", "B"]
+"src/safety/**" = ["S", "B"]
+"src/sentinel/**" = ["S", "B"]
+"src/skills/**" = ["S", "B"]
+"src/vision/**" = ["S", "B"]
+"src/voice/**" = ["S", "B"]
+"src/yby/**" = ["S", "B"]
+"src/yby_machine/**" = ["S", "B"]
+"src/yby_scout/**" = ["S", "B"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
