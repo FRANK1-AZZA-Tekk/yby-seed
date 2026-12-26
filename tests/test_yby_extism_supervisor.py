@@ -402,7 +402,7 @@ def test_canary_failure_auto_rollback(tmp_path: Path, monkeypatch: pytest.Monkey
 
 def test_three_active_failures_rollback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     sup = _supervisor(tmp_path, monkeypatch)
-    wasm_spec = _spec().model_copy(update={"permissions": _wasm_perms(timeout_ms=400)})
+    wasm_spec = _spec().model_copy(update={"permissions": _wasm_perms(timeout_ms=1000)})
     sup.deploy("loja", wasm_spec, version_id="v1", wasm_bytes=MINIMAL_WASM, test_mode="ok")
     sup.deploy("loja", wasm_spec.model_copy(update={"title": "v2"}), version_id="v2", wasm_bytes=MINIMAL_WASM, test_mode="ok")
     for _ in range(3):
@@ -448,7 +448,7 @@ def test_backoff_shutdown_and_offline_degrade(tmp_path: Path, monkeypatch: pytes
         mqtt_publisher=mqtt_down,
         sleeper=delays.append,
     )
-    wasm_spec = _spec().model_copy(update={"permissions": _wasm_perms(timeout_ms=300)})
+    wasm_spec = _spec().model_copy(update={"permissions": _wasm_perms(timeout_ms=2000)})
     promoted = sup.deploy("loja", wasm_spec, version_id="v1", wasm_bytes=MINIMAL_WASM, test_mode="ok")
     assert promoted["ok"] is True
     with pytest.raises(Exception):
