@@ -57,7 +57,7 @@ Inventário gerado neste ambiente a partir de `requirements*.txt` e das versões
 | `transformers` | `transformers>=4.44.0` | `(não instalado neste .venv)` |
 | `torch` | `torch>=2.1.0` | `(não instalado neste .venv)` |
 | `pillow` | `pillow>=10.0.0` | `(não instalado neste .venv)` |
-| `fastapi` | `fastapi>=0.115,<0.120` | `0.119.1` |
+| `fastapi` | `fastapi>=0.135,<0.142` | `0.141.1` |
 | `uvicorn` | `uvicorn>=0.24.0` | `0.57.0` |
 
 ## `requirements-voice.txt`
@@ -85,7 +85,7 @@ Inventário gerado neste ambiente a partir de `requirements*.txt` e das versões
 | `loguru` | `loguru>=0.7.0` | `0.8.0` |
 | `rich` | `rich>=13.7.0` | `15.0.0` |
 | `textual` | `textual>=0.40.0` | `8.2.8` |
-| `fastapi` | `fastapi>=0.115,<0.120` | `0.119.1` |
+| `fastapi` | `fastapi>=0.135,<0.142` | `0.141.1` |
 | `uvicorn` | `uvicorn>=0.24.0` | `0.57.0` |
 | `paho-mqtt` | `paho-mqtt>=1.6.1` | `2.2.0` |
 | `requests` | `requests>=2.31.0` | `2.34.2` |
