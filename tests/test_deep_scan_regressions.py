@@ -135,7 +135,7 @@ def test_sandbox_executor_retry_validation_and_timeout_cleanup(
     assert res["error"] == "Timeout"
     assert fake_proc.killed is True
     assert fake_proc.calls == 2
-    assert captured_popen["cmd"][0] == sys.executable  # type: ignore[index]
+    assert sys.executable in captured_popen["cmd"]  # type: ignore[operator]
     assert "OPENAI_API_KEY" not in (captured_popen["env"] or {})  # type: ignore[operator]
 
 

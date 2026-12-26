@@ -11,7 +11,8 @@ from src.agent_loop.tools import ToolRegistry, ToolSpec
 from src.core.ollama_client import OllamaClient, OllamaClientError
 from src.engine.providers import CascadingCloudProvider, CloudProvider, OllamaProvider
 from tests.test_ollama_client import _Session
-from tests.test_providers import _Resp, _Session as ProviderSession
+from tests.test_providers import _Resp
+from tests.test_providers import _Session as ProviderSession
 
 
 class _BoomArgs(BaseModel):

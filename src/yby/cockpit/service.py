@@ -196,6 +196,19 @@ class CockpitService:
             self._count_pending_edge_events(),
             self._count_indexed_chunks(),
         )
+        # Sonda opcional e não bloqueante: o schema do cockpit permanece extra=forbid.
+        quarantined_count = 0
+        pending_approvals_count = 0
+        try:
+            from src.supervisor.engine import peek_status
+
+            peek = peek_status()
+            if isinstance(peek, dict) and peek.get("ok"):
+                quarantined_count = int(peek.get("apps_quarantined") or 0)
+                pending_approvals_count = int(peek.get("pending_approvals") or 0)
+        except Exception:  # noqa: BLE001
+            quarantined_count = 0
+            pending_approvals_count = 0
         services = CockpitServicesStatus(
             fastapi=ServiceHealth(status="up", latency_ms=0.0, detail="local-hub"),
             redis=redis_h,
@@ -214,6 +227,8 @@ class CockpitService:
             active_tasks=self._active_tasks,
             pending_edge_events=pending_edge,
             indexed_chunks=indexed_chunks,
+            supervisor_quarantined_count=quarantined_count,
+            supervisor_pending_approvals_count=pending_approvals_count,
         )
 
     def _capture_inbox(self, req: CockpitWebhookRequest) -> dict[str, Any]:

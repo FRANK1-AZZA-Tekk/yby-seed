@@ -9,8 +9,9 @@ Uso:
     score = golden.evaluate(agent_function)
 """
 
-from typing import Dict, Any, List, Callable
 from dataclasses import dataclass
+from typing import Any, Callable, Dict, List
+
 from loguru import logger
 
 

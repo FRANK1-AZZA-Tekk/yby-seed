@@ -15,6 +15,8 @@
 | [PRIVACY.md](PRIVACY.md) | Privacidade e limites |
 | [../DECISIONS.md](../DECISIONS.md) | D1–D15 (vigentes; **índice na raiz**) |
 | [../ARCHITECTURE.md](../ARCHITECTURE.md) | Arquitetura do v1 (`ask` / safety / engine) |
+| [ARQUITETURA-DECISOES.md](ARQUITETURA-DECISOES.md) | Contratos YBY-Spec, MQTT e API cockpit já no código |
+| [SBOM.md](SBOM.md) | Inventário local de dependências (sem CycloneDX) |
 | [../ROADMAP.md](../ROADMAP.md) | Fases (atualizar com o checklist em REPOS) |
 | [TOOL_IDEMPOTENCY.md](TOOL_IDEMPOTENCY.md) | Contrato de idempotência para tools |
 | [LAYER_ADMISSION.md](LAYER_ADMISSION.md) | Política de admissão de camadas |

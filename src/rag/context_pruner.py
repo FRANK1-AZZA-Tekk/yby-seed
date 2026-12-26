@@ -18,8 +18,9 @@ Benchmark:
 Licença: MIT
 """
 
-from typing import List, Dict
 import logging
+from typing import Dict, List
+
 from litellm import completion  # LiteLLM wrapper
 
 logging.basicConfig(level=logging.INFO)

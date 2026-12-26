@@ -60,7 +60,7 @@ ollama pull qwen2.5-coder:3b
 python yby.py ask "explica uma lista em Python"
 ```
 
-Equivalente sem Make: `python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt -r requirements-dev.txt`.
+Equivalente sem Make: `python3 -m venv .venv && source .venv/bin/activate && pip install --require-hashes -r requirements-hashed.txt -r requirements-dev-hashed.txt`.
 
 `ask` responde em texto e não executa shell. Com `YBY_VAULT_PATH` configurada, pode gravar notas curtas automaticamente no vault para conteúdo memorizável (`--no-memory` ou `YBY_AUTO_MEMORY=0` desabilitam). O modelo local padrão é `qwen2.5-coder:3b`. Pedidos longos, com várias perguntas, ou com frases como "pensa mais", vão para a nuvem (OpenRouter free). `--heavy` força esse caminho. As regras e os limites estão em `src/engine/routing.py` e nas variáveis `YBY_*` de `.env.example`.
 
@@ -110,3 +110,27 @@ Mobile e firmware saíram do v1. Ver [docs/archive/FORA-DO-V1.md](docs/archive/F
 - [Hardware](HARDWARE_SPEC.md)
 - [Model Card](MODEL_CARD.md)
 - [Segurança](SECURITY.md)
+- [Decisões de arquitetura já no código](docs/ARQUITETURA-DECISOES.md)
+- [Inventário SBOM local](docs/SBOM.md)
+
+Licença: [MIT](LICENSE).
+
+## Modelo de ameaça e limites do sandbox
+
+Ameaça principal no v1: um comando de shell pedido pelo usuário ou sugerido pelo modelo. Mitigação em código: `yby gate` só decide; `yby run` consulta a allowlist ([D10](DECISIONS.md)) e pede confirmação fora dela. O LLM **não** aprova efeito colateral.
+
+Outras ameaças tratadas no desenho atual:
+
+- Conteúdo externo (web, arquivo, tool) é **dado**, não instrução.
+- Nuvem só com roteamento explícito; sem fallback automático (D12). Sem chave, a nuvem não é chamada.
+- Gateway HTTP legado, se usado, escuta em `127.0.0.1` e exige `GATEWAY_TOKEN`.
+- Telemetria: padrão desligado ([docs/PRIVACY.md](docs/PRIVACY.md)).
+
+`SandboxExecutor` (`src/security/sandbox_executor.py`) é defesa em profundidade para código Python: guarda AST, limites de CPU/memória/arquivos, e isolamento de rede via `bwrap` ou `unshare`. **Limites reais:**
+
+- A guarda AST não pega ofuscação em runtime ([docs/SECURITY.md](docs/SECURITY.md)).
+- Sem `bwrap`/`unshare`, a execução com rede desligada é **recusada**.
+- Não é o caminho de `ask`, `run` ou `agent`. Código gerado pelo YBY no Cursor não passa automaticamente por `src/safety`.
+- O executor preferido para código gerado é Extism/Wasm em `src/yby_machine/wasm_runtime.py`, quando essa fatia estiver em uso.
+
+Reporte vulnerabilidade em privado: [SECURITY.md](SECURITY.md).

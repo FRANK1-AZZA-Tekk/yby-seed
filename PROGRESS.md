@@ -4,16 +4,16 @@ Estado operacional atual. Histórico de camadas concluídas: [docs/HISTORY.md](d
 
 ## Retomada atual
 
-**Atualizado:** 2026-12-16 (Agent Feed + extensões plugáveis). **Branch:** `cursor/yby-agent-feed-extensions-473c` (rebase local sobre `main` @ `760d0da`, já com #226/#223).
+**Atualizado:** 2026-12-24 (aba visual Supervisor & Extism no cockpit). **Branch:** `cursor/yby-cockpit-supervisor-ui`.
 
 | Campo | Estado |
 |-------|--------|
-| **Tarefa desta linha** | Adaptar padrões Taku OS (Feed / skills / plugins / models / harnesses) ao YBY offline-first. |
-| **Branch** | `cursor/yby-agent-feed-extensions-473c` |
-| **Validação local** | `pytest` nos testes novos + `make doctor` / `make lint` / `make test`. |
-| **Entrega** | `src/yby/feed`, `src/yby/extensions`, catálogos `plugins/` `models/` `harnesses/`, skill `system-intent-control`, UI C-FEED (U0), docs em `docs/architecture/yby-agent-feed-and-plugins.md`. |
-| **Pendência real** | Merge do PR; smoke com Mosquitto real no PC Hub (opcional). |
-| **Próxima sugerida** | Ligar ingestão MQTT subscribe `yby/feed/#` ao broker do host; perfis LiteLLM ↔ `models/*.yaml`. |
+| **Tarefa desta linha** | Aba visual Supervisor & Extism no cockpit local, com fila persistente de escaladas, eventos e ações HITL. |
+| **Branch** | `cursor/yby-cockpit-supervisor-ui` (parte de `cursor/yby-extism-supervisor` @ `55c81d7`). |
+| **Validação local** | `make doctor` / `make lint` / `make test` (suíte completa). |
+| **Entrega** | UI FastAPI em `/cockpit`, fila `pending_approvals.json`, rotas de aprovação/eventos, contadores no status do cockpit. |
+| **Pendência real** | Push/PR só com confirmação explícita (pedido da tarefa). |
+| **Próxima sugerida** | Revisar a branch local; exercitar a aba em `http://127.0.0.1:8000/cockpit`. |
 *Não é fonte de autorização; regras em `AGENTS.md`.*
 
 ## Checklist de aceite do núcleo (consolidado)

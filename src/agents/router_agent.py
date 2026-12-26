@@ -8,8 +8,10 @@ Uso:
     # Output: {"agent": "planning", "intent": "backup_automation"}
 """
 
-from typing import Dict, Any
+from typing import Any, Dict
+
 from loguru import logger
+
 from src.core.ollama_client import OllamaClient
 
 

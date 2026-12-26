@@ -10,7 +10,6 @@ from fastapi.testclient import TestClient
 
 from src.painel.app import assert_loopback_host, create_app
 
-
 TOKEN = "painel-test-token-xyz"
 
 

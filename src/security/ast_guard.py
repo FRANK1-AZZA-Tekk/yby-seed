@@ -131,7 +131,34 @@ DANGEROUS_ATTRS: frozenset[str] = frozenset(
     }
 )
 
-_SUBSCRIPT_KEYS = FORBIDDEN_NAMES | DANGEROUS_ATTRS | FORBIDDEN_DUNDER_IDS
+# Nomes de escape (atributo, Name ou ImportFrom) — uuid.os, dataclasses.sys.modules, str.format.
+BLOCKED_ESCAPE_NAMES: frozenset[str] = frozenset(
+    {
+        "os",
+        "sys",
+        "builtins",
+        "modules",
+        "inspect",
+        "types",
+        "format",
+        "format_map",
+        "fork",
+        "kill",
+        "posix_spawn",
+        "listdir",
+        "scandir",
+        "rename",
+        "chmod",
+        "read",
+        "write",
+    }
+)
+
+_ESCAPE_ATTR_PREFIXES: tuple[str, ...] = ("_", "gi_", "f_", "cr_", "ag_", "tb_", "co_")
+
+_SUBSCRIPT_KEYS = (
+    FORBIDDEN_NAMES | DANGEROUS_ATTRS | FORBIDDEN_DUNDER_IDS | BLOCKED_ESCAPE_NAMES | DANGEROUS_ROOTS
+)
 
 
 def _module_root(name: str | None) -> str | None:
@@ -163,9 +190,30 @@ def _is_dunder(attr: str) -> bool:
     return attr.startswith("__") and attr.endswith("__") and len(attr) >= 4
 
 
+def _is_escape_attr(attr: str) -> bool:
+    return any(attr.startswith(prefix) for prefix in _ESCAPE_ATTR_PREFIXES)
+
+
+def _is_blocked_escape_name(name: str) -> bool:
+    if name in BLOCKED_ESCAPE_NAMES:
+        return True
+    return name.startswith("execv")
+
+
 def _json_serialization_attr(root: str | None, attr: str) -> bool:
-    """json.dump(s) na allowlist; pickle.dumps e similares continuam bloqueados."""
-    return root == "json" and attr in {"dump", "dumps"}
+    """json.load(s)/dump(s) na allowlist; pickle.loads e similares continuam bloqueados."""
+    return root == "json" and attr in {"dump", "dumps", "load", "loads"}
+
+
+def _reject_imported_name(name: str, errors: list[str]) -> None:
+    if name == "*":
+        errors.append("ImportFrom estrela não permitido")
+        return
+    if name.startswith("_"):
+        errors.append(f"ImportFrom privado não permitido: {name}")
+        return
+    if _is_blocked_escape_name(name) or name in DANGEROUS_ROOTS or name in FORBIDDEN_NAMES:
+        errors.append(f"ImportFrom nome não permitido: {name}")
 
 
 def validate_code_ast(code: str) -> tuple[bool, list[str]]:
@@ -183,6 +231,9 @@ def validate_code_ast(code: str) -> tuple[bool, list[str]]:
                 root = _module_root(alias.name)
                 if root not in SAFE_IMPORTS:
                     errors.append(f"Import não permitido: {alias.name}")
+                bound = alias.asname or root
+                if bound:
+                    _reject_imported_name(bound, errors)
 
         elif isinstance(node, ast.ImportFrom):
             if node.level and node.level > 0:
@@ -191,9 +242,15 @@ def validate_code_ast(code: str) -> tuple[bool, list[str]]:
             root = _module_root(node.module)
             if root is None or root not in SAFE_IMPORTS:
                 errors.append(f"ImportFrom não permitido: {node.module}")
+            for alias in node.names:
+                _reject_imported_name(alias.name, errors)
+                if alias.asname:
+                    _reject_imported_name(alias.asname, errors)
 
         elif isinstance(node, ast.Name):
             if node.id in FORBIDDEN_NAMES or node.id in DANGEROUS_ROOTS:
+                errors.append(f"Nome perigoso: {node.id}")
+            elif _is_blocked_escape_name(node.id):
                 errors.append(f"Nome perigoso: {node.id}")
             elif node.id in FORBIDDEN_DUNDER_IDS:
                 errors.append(f"Dunder proibido: {node.id}")
@@ -202,10 +259,12 @@ def validate_code_ast(code: str) -> tuple[bool, list[str]]:
             attr = node.attr
             if _is_dunder(attr) or attr in FORBIDDEN_DUNDER_IDS:
                 errors.append(f"Acesso a dunder bloqueado: {attr}")
+            elif _is_escape_attr(attr):
+                errors.append(f"Atributo de escape bloqueado: {attr}")
             root = _root_name(node.value)
             if attr in DANGEROUS_ATTRS and not _json_serialization_attr(root, attr):
                 errors.append(f"Atributo perigoso: {attr}")
-            if attr in FORBIDDEN_NAMES:
+            if attr in FORBIDDEN_NAMES or _is_blocked_escape_name(attr):
                 errors.append(f"Nome perigoso em atributo: {attr}")
             if root in DANGEROUS_ROOTS or root in FORBIDDEN_DUNDER_IDS or root == "builtins":
                 errors.append(f"Acesso via raiz perigosa: {root}.{attr}")
@@ -222,12 +281,16 @@ def validate_code_ast(code: str) -> tuple[bool, list[str]]:
 
         elif isinstance(node, ast.Call):
             func = node.func
-            if isinstance(func, ast.Name) and func.id in FORBIDDEN_NAMES:
+            if isinstance(func, ast.Name) and (
+                func.id in FORBIDDEN_NAMES or _is_blocked_escape_name(func.id)
+            ):
                 errors.append(f"Chamada proibida: {func.id}()")
             if isinstance(func, ast.Attribute) and func.attr in DANGEROUS_ATTRS:
                 call_root = _root_name(func.value)
                 if not _json_serialization_attr(call_root, func.attr):
                     errors.append(f"Chamada perigosa: .{func.attr}()")
+            if isinstance(func, ast.Attribute) and _is_blocked_escape_name(func.attr):
+                errors.append(f"Chamada perigosa: .{func.attr}()")
             if isinstance(func, ast.Subscript):
                 key = _string_key(func.slice)
                 if key and key in _SUBSCRIPT_KEYS:

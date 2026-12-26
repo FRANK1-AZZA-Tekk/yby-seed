@@ -20,18 +20,18 @@ Licença: Apache 2.0
 """
 
 import asyncio
-from datetime import datetime, timezone
 import json
 import logging
-from typing import List, Dict, Any
+from datetime import datetime, timezone
+from typing import Any, Dict, List
 
 import httpx
 
-from .ast_chunker import ast_chunker
-from .context_pruner import context_pruner
+from ..core.kv_cache_config import kv_cache_config
 from ..gateway.config import settings
 from ..gateway.lancedb_client import LanceDBClient
-from ..core.kv_cache_config import kv_cache_config
+from .ast_chunker import ast_chunker
+from .context_pruner import context_pruner
 
 logger = logging.getLogger(__name__)
 

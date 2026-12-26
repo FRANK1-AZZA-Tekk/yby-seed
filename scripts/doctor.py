@@ -21,6 +21,8 @@ REQUIRED_FILES = (
     "src/main.py",
     "requirements.txt",
     "requirements-dev.txt",
+    "requirements-hashed.txt",
+    "requirements-dev-hashed.txt",
     "Makefile",
     "pyproject.toml",
     "tests",

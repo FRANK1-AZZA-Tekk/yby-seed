@@ -14,8 +14,8 @@ Regras Determinísticas:
 Licença: MIT
 """
 
-from typing import Dict, Any, Tuple
 import logging
+from typing import Any, Dict, Tuple
 
 from src.security.ast_guard import validate_code_ast
 

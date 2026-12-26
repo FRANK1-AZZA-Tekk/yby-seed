@@ -4,12 +4,12 @@ Process Manager do YBY SEED
 Gerencia subprocessos Python persistentes (automações) criados via NL2Code.
 """
 
-import subprocess
-import sqlite3
-import time
-import signal
-import sys
 import os
+import signal
+import sqlite3
+import subprocess
+import sys
+import time
 
 # Dicionário de processos ativos: {seed_id: subprocess.Popen}
 active_processes = {}

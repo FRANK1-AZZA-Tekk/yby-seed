@@ -4,14 +4,14 @@ version = "0.2.0"
 description = "YBY SEED — Local-first cognitive hub and 4-node edge mesh"
 requires-python = ">=3.11"
 dependencies = [
-    "litellm>=1.40.0",
+    "litellm>=1.83.10,!=1.107.0,<1.116",
     "pydantic>=2.5.0",
     "python-dotenv>=1.0.0",
     "click>=8.1.0",
     "loguru>=0.7.0",
     "rich>=13.7.0",
     "textual>=0.40.0",
-    "fastapi>=0.115,<0.120",
+    "fastapi>=0.135,<0.142",
     "uvicorn>=0.24.0",
     "paho-mqtt>=1.6.1",
     "requests>=2.31.0",
@@ -42,6 +42,9 @@ dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
 ]
+wasm = [
+    "extism>=1.0.0,<2",
+]
 
 [tool.uv]
 package = false
@@ -51,10 +54,42 @@ target-version = "py311"
 line-length = 100
 
 [tool.ruff.lint]
-# O default do Ruff 0.17 inclui UP, SIM e E501 e marca centenas de achados
-# anteriores a este PR. O CI aplica pyflakes e erros de sintaxe (E9) para o
-# job chegar aos testes. O código novo também fica limpo em E, F e I.
-select = ["E9", "F"]
+# Gate gradual: E9 (sintaxe) + F (pyflakes) + I (isort) + S/B só nos pacotes abaixo.
+# E (inclui E501) e UP ficam de fora: o legado gera dezenas a milhares de achados.
+# S e B ficam ativos em src/security, src/gateway e src/supervisor.
+# O restante de src e tests ignora S e B (S101 em testes, volume legado).
+select = ["E9", "F", "I", "S", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "B"]
+"examples/**" = ["S", "B"]
+"scripts/**" = ["S", "B"]
+"process-manager/**" = ["S", "B"]
+"src/__init__.py" = ["S", "B"]
+"src/main.py" = ["S", "B"]
+"src/actions/**" = ["S", "B"]
+"src/agent_loop/**" = ["S", "B"]
+"src/agents/**" = ["S", "B"]
+"src/assist/**" = ["S", "B"]
+"src/core/**" = ["S", "B"]
+"src/engine/**" = ["S", "B"]
+"src/evaluation/**" = ["S", "B"]
+"src/evo/**" = ["S", "B"]
+"src/iot/**" = ["S", "B"]
+"src/memory/**" = ["S", "B"]
+"src/monitoring/**" = ["S", "B"]
+"src/painel/**" = ["S", "B"]
+"src/platform/**" = ["S", "B"]
+"src/rag/**" = ["S", "B"]
+"src/router/**" = ["S", "B"]
+"src/safety/**" = ["S", "B"]
+"src/sentinel/**" = ["S", "B"]
+"src/skills/**" = ["S", "B"]
+"src/vision/**" = ["S", "B"]
+"src/voice/**" = ["S", "B"]
+"src/yby/**" = ["S", "B"]
+"src/yby_machine/**" = ["S", "B"]
+"src/yby_scout/**" = ["S", "B"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

@@ -18,10 +18,10 @@ Benchmark GTX 1650 (4GB VRAM):
 Licença: MIT
 """
 
-import subprocess
 import logging
-from typing import Dict
+import subprocess
 from pathlib import Path
+from typing import Dict
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

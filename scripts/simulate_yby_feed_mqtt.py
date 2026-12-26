@@ -31,7 +31,6 @@ from src.yby.feed.service import (
 from src.yby.feed.store import FeedStore
 from src.yby.feed.views import FEED_CARD_MAX_BYTES, compact_card_json
 
-
 TIMER_SECONDS = 600
 DEFAULT_TOKEN = "yby-feed-pilot-token"
 

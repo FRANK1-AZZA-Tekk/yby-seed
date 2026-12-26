@@ -138,7 +138,6 @@ Antes de qualquer pinout: preencher tabela produto = **T-Watch S3 Plus**, revis�
 | [ESPHome MQTT TLS](https://esphome.io/components/mqtt/) | MIT/GPL C++ | **Evitar merge** | Padrão TLS PEM | GPLv3 runtime | Só ideias de config |
 | [velijv T-Watch ESPHome](https://github.com/velijv/LILYGO-T-Watch-S3-ESPHome) | CC BY-NC-ND | **Evitar** | — | Licença | Não copiar |
 | **yby-seed** `src/gateway` | MIT | **Adaptar** | Token loopback | MQTT trust broker | D10 + rede |
-| **omi** (fork org) | (ver upstream) | **Usar depois** | Wearable voice produto | Outro escopo | Estudar padrões, D7 |
 
 **Hugging Face:** modelos `qwen2.5-coder:3b` via Ollama já decididos (D4); não puxar 7B no hub 4GB.
 

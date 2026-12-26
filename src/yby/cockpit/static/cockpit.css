@@ -1,0 +1,276 @@
+:root {
+  --yby-zero-bg: #0d0d0d;
+  --yby-zero-surface: #141414;
+  --yby-zero-card: #1a1a1a;
+  --yby-zero-border: #2a2a2a;
+  --yby-zero-fg: #f5f5f2;
+  --yby-zero-muted: #b5b5ae;
+  --yby-zero-ok: #00ff66;
+  --yby-zero-warn: #ffb800;
+  --yby-zero-critical: #ff3b30;
+  --yby-zero-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --yby-zero-sans: system-ui, "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--yby-zero-bg);
+  color: var(--yby-zero-fg);
+  font-family: var(--yby-zero-sans);
+}
+
+.skip {
+  position: absolute;
+  left: -999px;
+}
+
+.skip:focus {
+  left: 8px;
+  top: 8px;
+  background: var(--yby-zero-card);
+  padding: 8px;
+}
+
+.topbar,
+main {
+  width: min(100%, 1200px);
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.brand {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: 0.08em;
+}
+
+.lede,
+.muted,
+.empty {
+  color: var(--yby-zero-muted);
+}
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.tab,
+button,
+.filter,
+select,
+input,
+textarea {
+  min-height: 44px;
+  border: 1px solid var(--yby-zero-border);
+  background: var(--yby-zero-surface);
+  color: var(--yby-zero-fg);
+  border-radius: 4px;
+  padding: 8px 12px;
+  font: inherit;
+}
+
+.tab[aria-selected="true"] {
+  border-color: var(--yby-zero-ok);
+}
+
+.badge {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-family: var(--yby-zero-mono);
+  font-size: 12px;
+}
+
+.badge-critical {
+  background: var(--yby-zero-critical);
+  color: #0d0d0d;
+}
+
+.badge-warn {
+  background: var(--yby-zero-warn);
+  color: #0d0d0d;
+}
+
+.hidden,
+[hidden] {
+  display: none !important;
+}
+
+.card {
+  background: var(--yby-zero-card);
+  border: 1px solid var(--yby-zero-border);
+  border-radius: 6px;
+  padding: 16px;
+  margin: 16px 0;
+}
+
+.card-head,
+.actions,
+.filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.metrics div {
+  background: var(--yby-zero-surface);
+  border: 1px solid var(--yby-zero-border);
+  padding: 8px;
+}
+
+.metrics dt {
+  color: var(--yby-zero-muted);
+  font-size: 12px;
+}
+
+.metrics dd {
+  margin: 4px 0 0;
+  font-family: var(--yby-zero-mono);
+}
+
+.runtime.ok {
+  color: var(--yby-zero-ok);
+}
+
+.runtime.fail {
+  color: var(--yby-zero-critical);
+}
+
+.quarantine-banner {
+  border: 2px solid var(--yby-zero-critical);
+  background: #1a1010;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+
+.alert-line {
+  color: var(--yby-zero-critical);
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--yby-zero-border);
+  text-align: left;
+  padding: 8px;
+  vertical-align: top;
+}
+
+.mono,
+code,
+.sha {
+  font-family: var(--yby-zero-mono);
+}
+
+.state-ACTIVE {
+  color: var(--yby-zero-ok);
+}
+
+.state-CANARY,
+.state-DEGRADED {
+  color: var(--yby-zero-warn);
+}
+
+.state-QUARANTINED,
+.state-ROLLING_BACK {
+  color: var(--yby-zero-critical);
+}
+
+.diff {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.diff-critical {
+  border-color: var(--yby-zero-critical);
+}
+
+.events {
+  list-style: none;
+  padding: 0;
+}
+
+.events li {
+  border-bottom: 1px solid var(--yby-zero-border);
+  padding: 8px 0;
+  font-family: var(--yby-zero-mono);
+}
+
+.modal-root {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.dialog {
+  width: min(100%, 520px);
+  background: var(--yby-zero-card);
+  border: 1px solid var(--yby-zero-border);
+  padding: 16px;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+@media (max-width: 960px) {
+  .diff {
+    grid-template-columns: 1fr;
+  }
+
+  .topbar,
+  main {
+    padding: 12px;
+  }
+}
+
+@media (max-width: 720px) {
+  table,
+  thead,
+  tbody,
+  th,
+  td,
+  tr {
+    display: block;
+  }
+
+  thead {
+    display: none;
+  }
+
+  td {
+    border: 0;
+  }
+}

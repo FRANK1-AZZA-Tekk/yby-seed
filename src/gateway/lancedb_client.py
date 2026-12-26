@@ -1,5 +1,8 @@
 """
-LanceDB Client — Vector DB memory-mapped com cache limitado
+LanceDB Client — DEPRECATED como base vetorial do MVP (ver docs/VECTOR_STORE_MVP.md).
+
+Mantido porque o gateway MQTT ainda persiste telemetria local em arquivo (D5).
+Não apagar até a migração descrita no plano do MVP.
 
 Responsabilidade:
 - Armazenar telemetria + embeddings vetoriais

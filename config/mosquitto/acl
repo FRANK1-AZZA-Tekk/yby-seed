@@ -1,0 +1,3 @@
+# ACL mínima da malha local. Ajuste usuários depois de rotacionar o passwd.
+user yby
+topic readwrite yby/#

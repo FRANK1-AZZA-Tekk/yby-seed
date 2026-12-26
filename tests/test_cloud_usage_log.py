@@ -9,13 +9,13 @@ import stat
 import pytest
 
 from src.engine.budget import CloudBudget
+from src.engine.cache import ResponseCache
 from src.engine.cloud_usage_log import (
-    CloudUsageLog,
+    EVENT_BLOCKED_LOCAL_ONLY,
     EVENT_CANCELLED,
     EVENT_COMPLETED,
-    EVENT_BLOCKED_LOCAL_ONLY,
+    CloudUsageLog,
 )
-from src.engine.cache import ResponseCache
 from src.engine.hybrid import HybridEngine
 from src.engine.providers import CascadingCloudProvider, CloudProvider, ProviderError
 from tests.test_engine import FakeCloud, FakeOllama, _config

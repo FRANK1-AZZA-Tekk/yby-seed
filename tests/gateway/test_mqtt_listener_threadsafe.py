@@ -62,7 +62,7 @@ async def test_concurrent_callbacks_shutdown_without_deadlock() -> None:
     def worker(i: int) -> None:
         barrier.wait(timeout=2)
         msg = MagicMock(
-            topic=f"yby/t{i}",
+            topic=f"yby/telemetry/t{i}",
             payload=json.dumps({"device_id": f"w{i}", "timestamp": "t", "metrics": {}}).encode(),
             qos=0,
         )
@@ -137,6 +137,7 @@ async def test_mqtt_listener_lifecycle_tls_and_clean_shutdown(monkeypatch: pytes
         assert not task.done(), "mqtt_listener deve permanecer ativo até o cancelamento do lifespan"
         assert len(created_clients) == 1
         client = created_clients[0]
+        assert client._callback_api_version == real_mqtt.CallbackAPIVersion.VERSION2
         client.username_pw_set.assert_called_once_with("gw-user", "secret")
         client.tls_set.assert_called_once_with(ca_certs="/etc/ssl/ca.pem")
         client.connect.assert_called_once_with(host="broker.internal", port=8883, keepalive=60)

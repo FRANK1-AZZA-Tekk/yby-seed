@@ -38,6 +38,8 @@ O **hub YBY** (`yby-hub.service`) **não** inicia o broker; o Mosquitto é servi
 
 ### Auth e TLS (D10)
 
+O Compose da malha (`--profile mesh`) sobe Mosquitto `>= 2.1.4` com `allow_anonymous false`, `password_file`, `acl_file` e `message_size_limit 256000` em `config/mosquitto/`. O `passwd` versionado é **exemplo local**; rotacione antes de usar.
+
 Se o broker for acessível fora do loopback:
 
 1. Crie usuário: `mosquitto_passwd -c /etc/mosquitto/passwd yby_hub`

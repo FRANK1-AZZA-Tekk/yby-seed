@@ -9,8 +9,8 @@ import pytest
 from src.yby.feed.schemas import FeedItem
 from src.yby.feed.views import (
     FEED_CARD_MAX_BYTES,
-    compact_card_payload,
     compact_card_json,
+    compact_card_payload,
     truncate_utf8,
 )
 

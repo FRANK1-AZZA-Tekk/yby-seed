@@ -19,6 +19,8 @@ export interface CockpitStatus {
   active_tasks: number;
   pending_edge_events: number;
   indexed_chunks: number;
+  supervisor_quarantined_count?: number;
+  supervisor_pending_approvals_count?: number;
 }
 
 export type CockpitAction =

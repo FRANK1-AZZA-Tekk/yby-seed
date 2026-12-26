@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <title>YBY Cockpit</title>
+    <link rel="stylesheet" href="/cockpit/static/cockpit.css" />
+  </head>
+  <body>
+    <a class="skip" href="#conteudo">Ir para o conteúdo</a>
+    <header class="topbar">
+      <div>
+        <p class="brand">YBY</p>
+        <p class="lede">Cockpit local · PC Hub · 127.0.0.1</p>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Seções do cockpit">
+        <button
+          type="button"
+          class="tab"
+          role="tab"
+          id="tab-overview"
+          aria-controls="panel-overview"
+          aria-selected="true"
+        >
+          Visão geral
+        </button>
+        <button
+          type="button"
+          class="tab"
+          role="tab"
+          id="tab-supervisor"
+          aria-controls="panel-supervisor"
+          aria-selected="false"
+        >
+          Supervisor & Extism
+          <span id="badge-quarantine" class="badge badge-critical hidden" aria-label="Apps em quarentena">0</span>
+          <span id="badge-pending" class="badge badge-warn hidden" aria-label="Escalações pendentes">0</span>
+        </button>
+      </nav>
+    </header>
+
+    <main id="conteudo">
+      <section
+        id="panel-overview"
+        class="panel"
+        role="tabpanel"
+        aria-labelledby="tab-overview"
+      >
+        <h1>Visão geral</h1>
+        <p>Status compacto do hub local. A aba Supervisor &amp; Extism concentra o ciclo de micro-apps.</p>
+        <dl class="metrics" id="overview-metrics"></dl>
+        <p id="overview-error" class="alert-line hidden" role="alert"></p>
+      </section>
+
+      <section
+        id="panel-supervisor"
+        class="panel hidden"
+        role="tabpanel"
+        aria-labelledby="tab-supervisor"
+        hidden
+      >
+        <h1>Supervisor &amp; Extism</h1>
+        <div id="quarantine-banner" class="quarantine-banner hidden" role="alert"></div>
+
+        <article class="card" aria-labelledby="status-title">
+          <div class="card-head">
+            <h2 id="status-title">Barra de status global</h2>
+            <div class="actions">
+              <button type="button" id="btn-refresh">Atualizar agora</button>
+              <label class="toggle">
+                <input type="checkbox" id="toggle-live" />
+                Ao vivo (5s)
+              </label>
+            </div>
+          </div>
+          <p id="extism-runtime" class="runtime"></p>
+          <dl class="metrics" id="supervisor-metrics"></dl>
+          <p id="service-degrade" class="muted"></p>
+          <p id="status-error" class="alert-line hidden" role="alert"></p>
+        </article>
+
+        <article class="card" aria-labelledby="approvals-title">
+          <h2 id="approvals-title">Aprovação de escalada</h2>
+          <div id="approvals-empty" class="empty">Nenhuma escalada pendente.</div>
+          <div id="approvals-list"></div>
+          <details class="share-box">
+            <summary>Inspecionar envelope QR (dry-run)</summary>
+            <label for="share-envelope">Envelope ou link local</label>
+            <textarea id="share-envelope" rows="4" maxlength="8000"></textarea>
+            <button type="button" id="btn-inspect-share">Inspecionar envelope</button>
+            <pre id="share-inspect-result" class="mono"></pre>
+          </details>
+        </article>
+
+        <article class="card" aria-labelledby="apps-title">
+          <div class="card-head">
+            <h2 id="apps-title">Grade de micro-apps</h2>
+            <div class="filters" role="group" aria-label="Filtros da grade">
+              <button type="button" class="filter" data-filter="all" aria-pressed="true">Todos</button>
+              <button type="button" class="filter" data-filter="QUARANTINED" aria-pressed="false">Quarentena</button>
+              <button type="button" class="filter" data-filter="DEGRADED" aria-pressed="false">Degradado</button>
+              <button type="button" class="filter" data-filter="ACTIVE" aria-pressed="false">Ativo</button>
+              <button type="button" class="filter" data-filter="wasm" aria-pressed="false">Wasm</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>App</th>
+                  <th>Estado</th>
+                  <th>Versão ativa</th>
+                  <th>Last known good</th>
+                  <th>Wasm</th>
+                  <th>SHA-256</th>
+                  <th>RSS (MB)</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="apps-body"></tbody>
+            </table>
+          </div>
+          <p id="apps-empty" class="empty hidden">Nenhum micro-app neste filtro.</p>
+        </article>
+
+        <article class="card" aria-labelledby="events-title">
+          <div class="card-head">
+            <h2 id="events-title">Histórico de auditoria</h2>
+            <div class="filters">
+              <label for="event-type">Tipo</label>
+              <select id="event-type">
+                <option value="">Todos</option>
+                <option value="rollback">Rollback</option>
+                <option value="quarantine">Quarentena</option>
+                <option value="deploy">Deploy / canary</option>
+                <option value="approval">Aprovação / rejeição</option>
+                <option value="security_violation">Violação de segurança</option>
+              </select>
+              <label for="event-app">App</label>
+              <input id="event-app" type="text" maxlength="80" autocomplete="off" />
+            </div>
+          </div>
+          <ol id="events-list" class="events"></ol>
+          <p id="events-empty" class="empty hidden">Nenhum evento de auditoria para os filtros atuais.</p>
+        </article>
+      </section>
+    </main>
+
+    <div id="modal-root" class="modal-root hidden" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+        <h2 id="modal-title">Confirmação</h2>
+      </div>
+    </div>
+    <script src="/cockpit/static/cockpit.js"></script>
+  </body>
+</html>

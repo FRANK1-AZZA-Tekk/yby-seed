@@ -1,0 +1,3 @@
+# Runtime Wasm opcional (Extism). Não faz parte da instalação base.
+# pip install -r requirements-wasm.txt
+extism>=1.0.0,<2

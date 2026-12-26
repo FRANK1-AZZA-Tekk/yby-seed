@@ -1,7 +1,7 @@
 # YBY SEED - Dependências Principais
 
 # Core
-litellm>=1.40.0
+litellm>=1.83.10,!=1.107.0,<1.116
 pydantic>=2.5.0
 python-dotenv>=1.0.0
 click>=8.1.0
@@ -12,9 +12,13 @@ rich>=13.7.0
 textual>=0.40.0
 
 # Serviços
-fastapi>=0.115,<0.120
+# >=0.135 libera starlette >=1.3.1 (CVEs da 0.48.0); <0.142 evita opentelemetry-api obrigatório.
+fastapi>=0.135,<0.142
 uvicorn>=0.24.0
 paho-mqtt>=1.6.1
 requests>=2.31.0
 httpx>=0.27.0
 pyyaml>=6.0
+
+# A matriz do CI inclui Python 3.11. rpds-py 2026.12.2 exige >=3.12.
+rpds-py<2026.12

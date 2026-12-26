@@ -9,10 +9,9 @@ import pytest
 
 from src.iot.client import MQTTClient
 from src.iot.config import IoTConfig
-from src.iot.handlers import PayloadValidationError, parse_message
+from src.iot.handlers import IoTEventType, PayloadValidationError, SensorEvent, parse_message
 from src.iot.langgraph_bridge import SensorStateStore, register_iot_tools
 from src.iot.mem0_bridge import EpisodeStore, save_episode
-from src.iot.handlers import SensorEvent, IoTEventType
 
 
 def test_iot_config_from_env_defaults() -> None:

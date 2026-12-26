@@ -10,7 +10,6 @@ from pydantic import ValidationError
 from src.yby.extensions.registry import ExtensionRegistry, OfflinePolicyError
 from src.yby.extensions.schemas import PluginManifest, SkillManifest
 
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 

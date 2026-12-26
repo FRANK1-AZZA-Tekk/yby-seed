@@ -7,8 +7,10 @@ Uso:
     prd = planner.interview("Quero backup de PDFs")
 """
 
-from typing import List, Dict, Optional
+from typing import Dict, List, Optional
+
 from loguru import logger
+
 from src.core.ollama_client import OllamaClient
 
 

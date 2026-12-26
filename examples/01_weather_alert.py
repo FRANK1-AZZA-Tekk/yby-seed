@@ -13,8 +13,9 @@ O que ele faz:
     3. Se chance de chuva > 50%, envia notificação
 """
 
-import requests
 from datetime import datetime, timedelta
+
+import requests
 
 # Configurações
 API_KEY = "SUA_API_KEY_AQUI"  # Pegue em https://openweathermap.org/api

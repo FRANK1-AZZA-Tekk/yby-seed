@@ -18,10 +18,11 @@ Benchmark:
 Licença: MIT
 """
 
-from tree_sitter import Parser
-import tree_sitter_python as tspython
-from typing import List, Dict, Any
 import logging
+from typing import Any, Dict, List
+
+import tree_sitter_python as tspython
+from tree_sitter import Parser
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

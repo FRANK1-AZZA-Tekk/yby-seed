@@ -8,8 +8,7 @@ import pytest
 
 from src.engine.budget import CloudBudget
 from src.engine.cache import ResponseCache
-from src.engine.cloud_usage_log import EVENT_COMPLETED
-from src.engine.cloud_usage_log import CloudUsageLog
+from src.engine.cloud_usage_log import EVENT_COMPLETED, CloudUsageLog
 from src.engine.hybrid import HybridEngine
 from src.engine.providers import (
     CascadingCloudProvider,

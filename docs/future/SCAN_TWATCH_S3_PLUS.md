@@ -102,7 +102,6 @@ Fontes: [docs/hardware/lilygo-t-watch-s3-plus.md](https://github.com/Xinyuan-Lil
 | TTGO_TWatch_Library trunk antigo / esp core ≤2.0 | Plus exige Arduino-ESP32 3.3.11+ | LilyGoLib + wiki |
 | Flash Meshtastic sem BOOT+RST | Upload falha (wiki) | Procedimento documentado |
 | ULP I2C deep-sleep “mágico” | I2C S3 fora dos GPIOs ULP 0–4 (issue TTGO #257, **fato** S3); Plus: validar no PDF | Não planejar ULP I2C sem pinout |
-| omi backend cloud | Áudio contínuo SaaS | Só padrões; D7 |
 
 ---
 

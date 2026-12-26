@@ -5,7 +5,7 @@ Responsabilidade:
 - Receber telemetria MQTT de wearables (ESP32-S3)
 - Enfileirar mensagens com backpressure (asyncio.Queue)
 - Processar em thread pool separado (evitar freeze do event loop)
-- Armazenar em LanceDB (vector DB memory-mapped)
+- Armazenar telemetria (LanceDB legado/deprecated; MVP vetorial = pgvector)
 
 Arquitetura:
 [ESP32-S3] → [MQTT Broker] → [mqtt_listener.py] → [asyncio.Queue] → [FastAPI worker] → [LanceDB]
@@ -18,22 +18,27 @@ Backpressure:
 Licença: MIT
 """
 
-from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, WebSocket, HTTPException
-from asyncio import Queue
-from typing import List, Dict, Any
 import asyncio
-from datetime import datetime, timezone
 import hashlib
 import json
 import logging
 import math
+from asyncio import Queue
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from typing import Any, Dict, List
 
 import httpx
+from fastapi import FastAPI, HTTPException, Request, WebSocket
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
 
-from .lancedb_client import LanceDBClient
 from .auth import check_token
 from .config import settings
+from .lancedb_client import LanceDBClient
+from .mqtt_listener import TelemetryPayload, mqtt_runtime, parse_telemetry_payload
+from .queue_batch import collect_queue_batch
 
 logger = logging.getLogger(__name__)
 
@@ -55,13 +60,7 @@ async def _telemetry_worker() -> None:
     """Worker que consome mensagens da queue em batch."""
     logger.info("👷 Worker iniciado")
     while True:
-        batch = []
-        try:
-            for _ in range(10):
-                data = await asyncio.wait_for(mqtt_queue.get(), timeout=1.0)
-                batch.append(data)
-        except asyncio.TimeoutError:
-            pass
+        batch = await collect_queue_batch(mqtt_queue, max_items=10, first_timeout=1.0)
 
         if batch:
             try:
@@ -80,10 +79,10 @@ async def lifespan(_app: FastAPI):
     logger.info("🚀 Inicializando YBY SEED Gateway...")
     await db_client.init_tables()
 
-    from .mqtt_listener import mqtt_listener
+    from .mqtt_listener import mqtt_listener_supervised
 
     tasks = [
-        asyncio.create_task(mqtt_listener(mqtt_queue)),
+        asyncio.create_task(mqtt_listener_supervised(mqtt_queue)),
         asyncio.create_task(_telemetry_worker()),
     ]
     logger.info("✅ Gateway inicializado")
@@ -100,7 +99,7 @@ async def lifespan(_app: FastAPI):
             try:
                 await ws.close()
             except Exception:  # noqa: BLE001
-                pass
+                logger.debug("Falha ao fechar websocket no shutdown", exc_info=True)
         websocket_clients.clear()
 
 
@@ -118,22 +117,23 @@ def _guard(headers) -> None:
         raise HTTPException(status_code=status, detail=detail)
 
 
+@app.exception_handler(RequestValidationError)
+async def _validation_as_400(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Mantém 400 no payload inválido (contrato HTTP anterior ao modelo Pydantic)."""
+
+    return JSONResponse(status_code=400, content={"detail": exc.errors()})
+
+
 @app.post("/telemetry")
-async def receive_telemetry(data: Dict[str, Any], request: Request):
+async def receive_telemetry(data: TelemetryPayload, request: Request):
     """
     Endpoint HTTP para telemetria (fallback se MQTT falhar).
     """
     _guard(request.headers)
     try:
-        # Validar payload mínimo
-        required_fields = ["device_id", "timestamp", "metrics"]
-        for field in required_fields:
-            if field not in data:
-                raise HTTPException(status_code=400, detail=f"Campo obrigatório: {field}")
-
-        # Enfileirar para processamento assíncrono com backpressure não bloqueante
+        queued = data.model_dump()
         try:
-            mqtt_queue.put_nowait(data)
+            mqtt_queue.put_nowait(queued)
         except asyncio.QueueFull as exc:
             raise HTTPException(status_code=503, detail="Fila de telemetria cheia") from exc
 
@@ -145,9 +145,9 @@ async def receive_telemetry(data: Dict[str, Any], request: Request):
 
     except HTTPException:
         raise
-    except Exception:
+    except Exception as exc:
         logger.exception("❌ Erro ao receber telemetria")
-        raise HTTPException(status_code=500, detail="Erro interno ao processar telemetria.")
+        raise HTTPException(status_code=500, detail="Erro interno ao processar telemetria.") from exc
 
 
 @app.websocket("/ws/telemetry")
@@ -178,16 +178,18 @@ async def websocket_telemetry(websocket: WebSocket):
         try:
             await websocket.close()
         except Exception:  # noqa: BLE001
-            pass
+            logger.debug("Falha ao fechar websocket de telemetria", exc_info=True)
 
 
 @app.get("/health")
 async def health_check():
     """Health check do gateway"""
+    mqtt_ok = bool(mqtt_runtime.get("connected"))
     return {
-        "status": "healthy",
+        "status": "healthy" if mqtt_ok else "degraded",
         "queue_size": mqtt_queue.qsize(),
         "websocket_clients": len(websocket_clients),
+        "mqtt": dict(mqtt_runtime),
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
 
@@ -208,9 +210,9 @@ async def get_metrics(device_id: str, request: Request, limit: int = 100):
             "data": metrics,
         }
 
-    except Exception:
+    except Exception as exc:
         logger.exception("❌ Erro ao recuperar métricas")
-        raise HTTPException(status_code=500, detail="Erro interno ao recuperar métricas.")
+        raise HTTPException(status_code=500, detail="Erro interno ao recuperar métricas.") from exc
 
 
 @app.post("/vectors/search")
@@ -238,36 +240,83 @@ async def search_vectors(query: str, request: Request, top_k: int = 5):
             "results": results,
         }
 
-    except Exception:
+    except Exception as exc:
         logger.exception("❌ Erro ao buscar vetores")
-        raise HTTPException(status_code=500, detail="Erro interno na busca vetorial.")
+        raise HTTPException(status_code=500, detail="Erro interno na busca vetorial.") from exc
+
+
+_TEXT_KEYS = ("text", "message", "note", "query", "summary")
+
+
+def extract_textual_event(parsed: Dict[str, Any]) -> str | None:
+    """Devolve o texto do evento, se houver. Telemetria só numérica retorna None."""
+
+    sources: list[Any] = [parsed]
+    context = parsed.get("context")
+    if isinstance(context, dict):
+        sources.append(context)
+    for source in sources:
+        if not isinstance(source, dict):
+            continue
+        for key in _TEXT_KEYS:
+            raw = source.get(key)
+            if isinstance(raw, str) and raw.strip():
+                return raw.strip()
+    return None
+
+
+def _embedding_dim() -> int:
+    dim = int(getattr(settings, "EMBEDDING_DIM", 384) or 384)
+    if dim < 1:
+        raise RuntimeError("EMBEDDING_DIM configurada é inválida")
+    return dim
+
+
+def _assert_embedding_dim(vector: List[float]) -> List[float]:
+    expected = _embedding_dim()
+    if len(vector) != expected:
+        raise RuntimeError(
+            f"embedding com dimensão {len(vector)} diferente da configurada ({expected})"
+        )
+    return vector
 
 
 async def process_batch(batch: List[Dict[str, Any]]) -> None:
     """
     Processar batch de telemetria no event loop.
 
-    - Extrair features
-    - Gerar embeddings
-    - Armazenar em LanceDB (``await`` obrigatório)
+    Telemetria numérica vai direto para a tabela de métricas.
+    Embedding só é gerado para eventos textuais.
     """
     for data in batch:
         try:
-            features = extract_features(data)
-            embedding = await asyncio.to_thread(generate_embedding, features)
-            await db_client.insert(
-                {
-                    "device_id": data["device_id"],
-                    "timestamp": data["timestamp"],
-                    "metrics": data["metrics"],
-                    "context": data.get("context", {}),
-                    "features": features,
-                    "vector": embedding,
-                }
-            )
+            parsed = parse_telemetry_payload(data)
+        except (ValidationError, TypeError, ValueError) as exc:
+            logger.error("❌ Mensagem inválida descartada: %s", exc)
+            continue
+        try:
+            await db_client.insert_metrics(parsed)
+            text = extract_textual_event(parsed)
+            if text:
+                import uuid
+
+                embedding = await asyncio.to_thread(
+                    generate_embedding,
+                    {"text": text},
+                )
+                await db_client.insert_vector(
+                    {
+                        "id": str(uuid.uuid4()),
+                        "device_id": parsed["device_id"],
+                        "timestamp": parsed["timestamp"],
+                        "text": text,
+                        "vector": embedding,
+                        "metadata": json.dumps({"metrics": parsed["metrics"]}, ensure_ascii=False),
+                    }
+                )
             for client_queue in list(_ws_queues.values()):
                 try:
-                    client_queue.put_nowait(data)
+                    client_queue.put_nowait(parsed)
                 except asyncio.QueueFull:
                     pass
         except Exception as e:
@@ -298,7 +347,9 @@ def extract_features(data: Dict[str, Any]) -> Dict[str, Any]:
     return features
 
 
-def _deterministic_fallback_embedding(text: str, dims: int = 384) -> List[float]:
+def _deterministic_fallback_embedding(text: str, dims: int | None = None) -> List[float]:
+    if dims is None:
+        dims = _embedding_dim()
     values: List[float] = []
     counter = 0
     while len(values) < dims:
@@ -333,12 +384,14 @@ def generate_embedding(features: Dict[str, Any], *, allow_fallback: bool = True)
         raw = payload.get("embedding")
         if not isinstance(raw, list) or not raw:
             raise ValueError("Resposta Ollama sem campo 'embedding' válido.")
-        return [float(x) for x in raw]
+        return _assert_embedding_dim([float(x) for x in raw])
     except Exception as exc:
+        if isinstance(exc, RuntimeError) and "dimensão" in str(exc):
+            raise
         if not allow_fallback:
             raise RuntimeError(f"Falha ao gerar embedding no Ollama: {exc}") from exc
         logger.warning("Ollama embeddings indisponível (%s); usando fallback determinístico.", type(exc).__name__)
-        return _deterministic_fallback_embedding(prompt)
+        return _assert_embedding_dim(_deterministic_fallback_embedding(prompt))
 
 
 def main() -> None:

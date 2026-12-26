@@ -33,3 +33,10 @@ def test_bearer_aceito_e_token_errado_recusado() -> None:
     assert ok is False
     assert status == 401
     assert detail == "token inválido"
+
+
+def test_token_nao_ascii_retorna_401() -> None:
+    ok, status, detail = check_token({"Authorization": "Bearer café"}, "segredo")
+    assert ok is False
+    assert status == 401
+    assert detail == "token inválido"

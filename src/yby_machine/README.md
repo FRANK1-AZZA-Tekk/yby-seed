@@ -16,7 +16,14 @@ Gera um **micro-app offline** (PWA) a partir de um pedido em português. O model
 | `fallback.py` | Spec mínima por palavras-chave (encomenda, oficina, estoque). |
 | `pipeline.py` | Orquestra `reuse (>= 0.92) -> cache -> translate -> fallback -> persist -> compile`. |
 | `compiler.py` | Monta o PWA (HTML + CSS + JS + manifest + service worker + CSP, DOM seguro sem `innerHTML`, IndexedDB + fallback `localStorage`). |
-| `http.py` | API FastAPI: `POST /api/machine/generate`, `GET /api/machine/apps`, `GET /api/machine/apps/{app_id}`, `GET /api/machine/schema`, `GET /health`. |
+| `permissions.py` | Manifesto `permissions` (deny-all se omitido), CSP derivada e `diff_permissions`. |
+| `runtime.py` | Supervisor: circuit breaker (`timeout_ms` / `max_loop_steps`) e rollback do último spec válido. |
+| `share.py` | Export/inspect/install zero-servidor (`yby://app#v1.<sha256>.<payload>`). |
+| `qr_svg.py` | QR Code SVG local (stdlib), contraste de câmera com paleta YBY ZERO. |
+| `http.py` | API FastAPI: `POST /api/machine/generate`, `GET /api/machine/apps`, `GET /api/machine/apps/{app_id}`, `GET /api/machine/schema`, `GET /health`, `POST /api/v1/share/{export,inspect,install}`, rotas `/api/v1/supervisor/*`. |
+| `wasm_policy.py` | Política fail-closed: páginas Wasm, SHA-256, anti-SSRF, storage e ambiente do worker. |
+| `wasm_runtime.py` | Executor isolado em subprocesso; Extism real ou falha explícita se `libextism` faltar. |
+| `wasm_worker.py` | Worker JSON-line; nunca roda no event loop do FastAPI. |
 | `__init__.py` | Exporta `YBYSpec`, `compile_pwa`, `prompt_to_spec`, `yby_spec_json_schema`, `MachinePipeline`, `PipelineResult`, `InMemorySpecStore`, `OfflineHashEmbedder`. |
 
 ## Modo padrão (offline) vs adapters opcionais
@@ -55,9 +62,23 @@ python3 -m http.server 8765 --bind 127.0.0.1
 API HTTP:
 
 ```bash
-PYTHONPATH=. .venv/bin/uvicorn src.yby_machine.http:app --port 8090
+PYTHONPATH=. .venv/bin/uvicorn src.yby_machine.http:app --host 127.0.0.1 --port 8090
+# Cockpit visual (inclui a aba Supervisor & Extism): http://127.0.0.1:8090/cockpit
 # POST http://127.0.0.1:8090/api/machine/generate       {"prompt":"..."}
 # GET  http://127.0.0.1:8090/api/machine/apps
 # GET  http://127.0.0.1:8090/api/machine/apps/{app_id}
 # GET  http://127.0.0.1:8090/api/machine/schema
+# POST http://127.0.0.1:8090/api/v1/share/export
+# POST http://127.0.0.1:8090/api/v1/share/inspect
+# POST http://127.0.0.1:8090/api/v1/share/install
+# GET  http://127.0.0.1:8090/api/v1/supervisor/status
+```
+
+CLI de share (offline):
+
+```bash
+PYTHONPATH=. .venv/bin/python yby.py machine "encomendas com Pix" --fallback-only -o /tmp/yby-encomendas
+PYTHONPATH=. .venv/bin/python yby.py share export --spec /tmp/yby-encomendas/spec.json --app-id encomendas
+PYTHONPATH=. .venv/bin/python yby.py share inspect 'yby://app#v1.<sha256>.<payload>'
+PYTHONPATH=. .venv/bin/python yby.py share install 'yby://app#v1.<sha256>.<payload>'
 ```

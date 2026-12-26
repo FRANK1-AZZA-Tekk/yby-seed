@@ -35,6 +35,8 @@ def _system_prompt() -> str:
         "payment_statuses: Pago, Pendente/Fiado, Sinal 50%. "
         "pix.payload é string BR Code estática (prefixo 000201). "
         "whatsapp.phone_e164 opcional (dígitos); links usam wa.me. "
+        "permissions é opcional; se omitido o runtime assume deny-all. "
+        "Nunca use curingas '*' ou 'mcp:*' em capabilities. "
         "Sem HTML. Sem markdown. Só JSON.\n"
         f"JSON Schema YBYSpec: {schema}"
     )

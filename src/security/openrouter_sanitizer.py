@@ -10,7 +10,8 @@ Uso:
 """
 
 import re
-from typing import Dict, Any
+from typing import Any, Dict
+
 from loguru import logger
 
 

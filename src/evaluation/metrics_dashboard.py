@@ -11,10 +11,11 @@ Uso:
 """
 
 import json
-from datetime import datetime, timedelta
-from typing import Dict, Any
-from loguru import logger
 import sqlite3
+from datetime import datetime, timedelta
+from typing import Any, Dict
+
+from loguru import logger
 
 
 class MetricsDashboard:

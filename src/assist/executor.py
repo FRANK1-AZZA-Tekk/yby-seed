@@ -26,7 +26,6 @@ from src.assist.tools import (
 from src.assist.types import PolicyDecision, ToolProposal, ToolResult
 from src.memory.vault import Vault
 
-
 ConfirmFn = Callable[[str], bool]
 
 

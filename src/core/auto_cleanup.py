@@ -14,9 +14,9 @@ Otimizações:
 Licença: MIT
 """
 
+import logging
 import os
 import subprocess
-import logging
 from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import unquote, urlparse, urlunparse

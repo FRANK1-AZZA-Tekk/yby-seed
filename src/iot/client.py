@@ -30,7 +30,7 @@ def _create_paho_client(config: IoTConfig, client_id: str) -> Any:
 
     if hasattr(mqtt, "CallbackAPIVersion"):
         client = mqtt.Client(
-            callback_api_version=mqtt.CallbackAPIVersion.VERSION1,
+            callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
             client_id=client_id,
         )
     else:
@@ -171,20 +171,34 @@ class MQTTClient:
             topic, payload = item
             self._message_callback(topic, payload)
 
-    def _on_connect(self, client: Any, userdata: Any, flags: Any, rc: int) -> None:
-        del client, userdata, flags
-        if rc != 0:
-            logger.warning("iot_mqtt_connect_rejected", extra={"rc": rc})
+    def _on_connect(
+        self,
+        client: Any,
+        userdata: Any,
+        flags: Any,
+        reason_code: Any,
+        properties: Any = None,
+    ) -> None:
+        del client, userdata, flags, properties
+        if reason_code != 0:
+            logger.warning("iot_mqtt_connect_rejected", extra={"rc": str(reason_code)})
             return
         self._reconnect_attempt = 0
         for topic in self._config.topics:
             self._client.subscribe(topic)
 
-    def _on_disconnect(self, client: Any, userdata: Any, rc: int) -> None:
-        del client, userdata
-        if rc == 0 or self._closing:
+    def _on_disconnect(
+        self,
+        client: Any,
+        userdata: Any,
+        disconnect_flags: Any,
+        reason_code: Any,
+        properties: Any = None,
+    ) -> None:
+        del client, userdata, disconnect_flags, properties
+        if reason_code == 0 or self._closing:
             return
-        logger.info("iot_mqtt_disconnected", extra={"rc": rc})
+        logger.info("iot_mqtt_disconnected", extra={"rc": str(reason_code)})
         self._schedule_reconnect()
 
     def _on_message(self, client: Any, userdata: Any, message: Any) -> None:

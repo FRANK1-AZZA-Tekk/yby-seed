@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from src.yby_machine.permissions import MicroAppPermissions
 
 _IDENT = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
 _PHONE_E164 = re.compile(r"^\+?[0-9]{10,15}$")
@@ -171,6 +172,10 @@ class YBYSpec(BaseModel):
     whatsapp: WhatsAppConfig = Field(default_factory=WhatsAppConfig)
     theme: Literal["yby"] = "yby"
     version: Literal["1"] = "1"
+    permissions: MicroAppPermissions | None = Field(
+        default=None,
+        description="Manifesto de permissões. Ausente = deny-all seguro.",
+    )
 
     @field_validator("name")
     @classmethod

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 from collections.abc import AsyncIterator, Mapping
@@ -12,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.gateway.auth import check_token
+from src.gateway.queue_batch import queue_get_lossless
 from src.yby.feed.schemas import (
     FeedDecisionResponse,
     FeedEventIn,
@@ -141,7 +141,7 @@ def create_feed_router(
                     if await request.is_disconnected():
                         break
                     try:
-                        item = await asyncio.wait_for(queue.get(), timeout=15.0)
+                        item = await queue_get_lossless(queue, timeout=15.0)
                     except TimeoutError:
                         yield "event: ping\ndata: {}\n\n"
                         continue

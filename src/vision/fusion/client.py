@@ -96,8 +96,7 @@ class FusionClient:
             if not path.is_file():
                 raise FileNotFoundError(f"Imagem não encontrada: {path}")
 
-            from PIL import Image
-            from PIL import UnidentifiedImageError
+            from PIL import Image, UnidentifiedImageError
 
             try:
                 with Image.open(path) as opened:

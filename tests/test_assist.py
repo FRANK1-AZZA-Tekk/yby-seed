@@ -7,7 +7,7 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from src.assist.config import AssistConfig, AppEntry, RoutineEntry, RoutineStep, match_routine_alias
+from src.assist.config import AppEntry, AssistConfig, RoutineEntry, RoutineStep, match_routine_alias
 from src.assist.reminders import ReminderStore, build_reminder
 from src.assist.router import ScriptedAssistPlanner, parse_proposal
 from src.assist.session import AssistSession
